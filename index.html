@@ -185,7 +185,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
    </div>
   </div>
   <div id="detail" hidden>
-   <div class="dh"><button class="btn l" id="back">← เลือกระบบ</button><h1 id="dt">Flexo</h1><div class="sp"></div><button class="btn l" id="btnCsv">ส่งออกรายการจอง CSV</button></div>
+   <div class="dh"><button class="btn l" id="back">← เลือกระบบ</button><h1 id="dt">Flexo</h1><div class="sp"></div><button class="btn l" id="btnCsv">ส่งออกรายการจอง Excel</button></div>
    <div class="win" id="accBox" style="margin-bottom:16px" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span id="accHead">รอรับ</span></div><div class="tw" id="accTab" style="max-height:300px"></div></div>
    <div class="modes"><button class="mode on" data-m="reg">ลงทะเบียน (จอง) Block / Plate / Mylar</button><button class="mode" data-m="find">ค้นหาข้อมูล Block / Plate / Mylar</button><button class="mode" data-m="db">ฐานข้อมูลเบอร์ Block / Plate / Mylar</button><button class="mode" data-m="rel">ปลดจากวางแผน</button><button class="mode" data-m="hist">ประวัติการรับ</button></div>
    <div class="win" id="regBox" style="margin-bottom:16px"><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ลงทะเบียน (จอง) เบอร์ใหม่</div>
@@ -241,7 +241,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
      <div class="stats" id="dbTot" style="margin-top:14px"></div>
      <div class="tw" id="dbSum" style="margin-top:10px;max-height:300px"></div>
      <div class="tw" id="dbTab" style="margin-top:14px"></div>
-     <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn l" id="dbCsv">ส่งออก CSV ทุกเบอร์</button><span style="color:var(--mute);font-size:13px">สถานะ “ใช้งานจริง” มาจากไฟล์ Excel · “จองรอเข้าระบบ” จะหายเองเมื่อเบอร์นั้นอยู่ใน Excel หลัง Update Data หรือเมื่อค้างเกิน 1 วัน (คืนเป็นช่องว่าง)</span></div>
+     <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn l" id="dbCsv">ส่งออก Excel ทุกเบอร์</button><span style="color:var(--mute);font-size:13px">สถานะ “ใช้งานจริง” มาจากไฟล์ Excel · “จองรอเข้าระบบ” จะหายเองเมื่อเบอร์นั้นอยู่ใน Excel หลัง Update Data หรือเมื่อค้างเกิน 1 วัน (คืนเป็นช่องว่าง)</span></div>
     </div>
    </div>
    <div class="win" id="histBox" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ประวัติการรับ <span class="sp"></span><span id="histCnt" style="font-weight:400;font-size:12.5px"></span></div><div class="pad"><div class="ymbar"><select id="hy" aria-label="ปี"></select><select id="hm" aria-label="เดือน"></select><input id="hq" type="search" placeholder="ค้นหา เบอร์ / ผู้รับ / ผู้จอง / ลูกค้า / PC …" autocomplete="off"></div></div><div class="tw" id="histTab" style="max-height:560px"></div></div>
@@ -264,7 +264,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
  <div class="pad" style="padding:20px"><label>ฝ่าย (Role)</label><select id="uRole" style="margin-bottom:14px"><option value="scheduling">Scheduling</option><option value="production">Production</option></select>
  <div id="uDivW" hidden><label>แผนก Production</label><select id="uDiv" style="margin-bottom:14px"><option value="converting">Converting</option><option value="offset">Offset</option></select></div>
  <label>ผู้ใช้งาน</label><select id="uName" style="margin-bottom:14px"></select>
- <div id="uPwW"><label>รหัสผ่าน (Scheduling)</label><input type="password" id="uPw" autocomplete="off" placeholder="รหัสผ่าน" style="margin-bottom:14px"></div>
+ <div id="uPwW"><label>รหัสผ่าน</label><input type="password" id="uPw" autocomplete="off" placeholder="รหัสผ่าน" style="margin-bottom:14px"></div>
  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn l" id="uNo">ยกเลิก</button><button class="btn" id="uOk">เข้าสู่ระบบ</button></div></div></dialog>
 <dialog id="dlgR"><div class="tb"><span class="dots"><i></i><i></i><i></i></span>Refresh data ก่อนโหลดไฟล์</div>
  <div style="padding:18px 20px">
@@ -444,10 +444,18 @@ function book(){
   if(stale.length){BX=BX.filter(function(x){return stale.indexOf(x)<0})}
   if(online())Promise.all(stale.map(function(x){return delHold(x.id).catch(function(){})})).then(function(){return pushHold(rec)}).then(fin,function(e){toast(/23505|duplicate|409/i.test(String(e.status)+" "+e.message)?"เบอร์นี้ถูกจองไปแล้วโดยผู้ใช้อื่น กรุณาเลือกใหม่":"บันทึกการจองไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต");pullAll()});else fin();
 }
+function xlsxOut(file,sheet,rows,widths){
+  if(!window.XLSX){toast("ยังโหลดตัวสร้างไฟล์ Excel ไม่ได้ (ต้องต่ออินเทอร์เน็ต)");return}
+  var ws=XLSX.utils.aoa_to_sheet(rows.map(function(r){return r.map(function(v){return v==null?"":String(v)})}));
+  if(widths)ws["!cols"]=widths.map(function(w){return{wch:w}});
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:rows[0].length-1}})};
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,file)
+}
+function stamp(){var d=new Date(),z=function(n){return(n<10?"0":"")+n};return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())}
 function csv(){
   if(!B.length){toast("ยังไม่มีรายการจอง");return}
-  var l=["ระบบ,ประเภท,ห้อง,ช่อง,เบอร์,Cust-Code,ชื่อลูกค้า,Product Code,Material,ผู้จอง,วันที่"].concat(B.map(function(b){return [SY[b.sys].n,tn(b.type,b.sys),b.room||"",b.slot||"",b.no,b.custcode||"",b.cust,b.prod,b.mat,b.by,b.at].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(",")}));
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+l.join("\n")],{type:"text/csv"}));a.download="bookings.csv";a.click();
+  var l=[["ระบบ","ประเภท","ห้อง","ช่อง","เบอร์","Cust-Code","ชื่อลูกค้า","Product Code","Material","ผู้จอง","วันที่"]].concat(B.map(function(b){return [SY[b.sys].n,tn(b.type,b.sys),b.room||"",b.slot||"",b.no,b.custcode||"",b.cust,b.prod,b.mat,b.by,b.at]}));
+  xlsxOut("bookings-"+stamp()+".xlsx","รายการจอง",l,[10,22,14,10,10,12,34,22,16,14,20])
 }
 function open(s){S.sys=s;S.relDay="";S.btype="";S.room="";S.slot="";$("pick").hidden=true;$("detail").hidden=false;$("dt").textContent=SY[s].n;$("dt").className=s==="flexo"?"fx":"of";["qNo","qMat","qPc","qCc"].forEach(function(i){$(i).value=""});delete $("fNo").dataset.touched;render()}
 
@@ -457,7 +465,7 @@ $("uRole").onchange=$("uDiv").onchange=function(){loginUsers()};
 $("uNo").onclick=function(){$("dlg").close()};
 $("uPw").addEventListener("keydown",function(e){if(e.key==="Enter")$("uOk").click()});
 $("uOk").onclick=function(){var n=$("uName").value;if(!n){toast("กรุณาเลือกผู้ใช้งาน");return}
-  if(curRole()==="scheduling"&&$("uPw").value!=="1234"){toast("รหัสผ่านไม่ถูกต้อง");$("uPw").value="";$("uPw").focus();return}
+  if($("uPw").value!==(curRole()==="scheduling"?"1234":"9999")){toast("รหัสผ่านไม่ถูกต้อง");$("uPw").value="";$("uPw").focus();return}
   roleKey=curRole();user=n;kvSet("user",n);kvSet("session",{role:roleKey,name:n});$("dlg").close();$("land").hidden=true;$("app").hidden=false;$("pick").hidden=false;$("detail").hidden=true;whoUI();
   var sy=sysOf();if(sy.length===1)open(sy[0]);else render();
   pullAll()};
@@ -841,11 +849,10 @@ $("dbTab").addEventListener("click",function(e){
   render();
 });
 $("dbCsv").onclick=function(){
-  var t=$("dbType").value,l=["ประเภท,ห้อง,ชั้น,ช่อง,เบอร์,ระดับ,สถานะ,Cust-Code,ชื่อลูกค้า,PC,Material,Machine,หมายเหตุ"];
-  var q=function(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var t=$("dbType").value,l=[["ประเภท","ห้อง","ชั้น","ช่อง","เบอร์","ระดับ","สถานะ","Cust-Code","ชื่อลูกค้า","PC","Material","Machine","หมายเหตุ"]];
   dbRows(t).forEach(function(r){var o=r.o||{},b=r.b||{};var inf=r.st==="hold"?{code:b.custcode,cust:b.cust,prod:b.prod,mat:b.mat,mach:b.room}:o;
-    l.push([t,roomOf(t,r.c),r.c,pad3(r.n),r.id,r.lv?"ล่าง":"บน",DBS[r.st],inf.code,inf.cust,inf.prod,inf.mat,inf.mach,r.f?r.f.note:""].map(q).join(","))});
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+l.join("\n")],{type:"text/csv"}));a.download="number-database-"+t+".csv";a.click();
+    l.push([t,roomOf(t,r.c),r.c,pad3(r.n),r.id,r.lv?"ล่าง":"บน",DBS[r.st],inf.code,inf.cust,inf.prod,inf.mat,inf.mach,r.f?r.f.note:""])});
+  xlsxOut("number-database-"+t+"-"+stamp()+".xlsx","ฐานข้อมูลเบอร์",l,[14,16,6,8,10,8,14,12,34,22,16,12,24])
 };
 setInterval(function(){if(!document.hidden&&B.length)render()},60000);
 
@@ -1050,7 +1057,7 @@ function sysOf(){var r=ROLES[roleKey];return (r&&SYSX[user])||(r?r.systems:[])}
 function can(k){var r=ROLES[roleKey];return !!(r&&r.can[k])}
 function curRole(){return $("uRole").value==="scheduling"?"scheduling":$("uDiv").value}
 function loginUsers(sel){
-  $("uDivW").hidden=$("uRole").value==="scheduling";$("uPwW").hidden=$("uRole").value!=="scheduling";$("uPw").value="";
+  $("uDivW").hidden=$("uRole").value==="scheduling";$("uPwW").hidden=false;$("uPw").value="";
   var us=ROLES[curRole()].users.slice();if(curRole()!=="scheduling"&&typeof SYSX!=="undefined"&&SYSX)Object.keys(SYSX).forEach(function(n){if(us.indexOf(n)<0)us.push(n)});
   $("uName").innerHTML=us.map(function(n){return '<option value="'+n+'"'+(n===sel?" selected":"")+">"+n+"</option>"}).join("");
 }
