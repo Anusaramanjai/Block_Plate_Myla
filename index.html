@@ -66,6 +66,27 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
 #usrDlg .add label{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
 #usrDlg .hint{font-size:12px;color:var(--mute);margin:10px 0 0}
 @media (max-width:600px){#usrDlg .add{grid-template-columns:1fr}.gear{right:14px;bottom:14px}}
+
+/* ---- มือถือ: ตารางยาว -> การ์ดต่อรายการ ---- */
+@media (max-width:700px){
+ .modes{grid-template-columns:repeat(2,1fr)!important}
+ #accTab,#histTab,#res,#relBody .tw,#accBox .tw{max-height:none!important;overflow:visible!important}
+ table.mc{font-size:14px}
+ table.mc thead{display:none}
+ table.mc,table.mc tbody{display:block;width:100%}
+ table.mc tr{display:flex;flex-direction:column;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.035)}
+ table.mc td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:5px 0;border:0;white-space:normal;text-align:right;word-break:break-word}
+ table.mc td::before{content:attr(data-l);flex:0 0 36%;text-align:left;font-size:12px;color:var(--mute)}
+ table.mc td:empty{display:none}
+ table.mc td[data-l=""]::before{display:none}
+ table.mc td[data-l=""]{justify-content:flex-start;text-align:left}
+ table.mc td.key{order:-1;font-size:20px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+ table.mc td.act{order:99;display:flex;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+ table.mc td.act::before{display:none}
+ table.mc td.act .btn{flex:1;padding:13px 10px!important;font-size:16px!important;margin:0!important}
+ .relcols{grid-template-columns:1fr}.relcol{padding:0 4px}.relcol+.relcol{border-left:0;border-top:3px solid var(--line);margin-top:16px;padding-top:14px}
+ .dh{flex-wrap:wrap;gap:8px}.dh h1{font-size:30px}
+}
 .pickhd{text-align:center;margin:18px 0 30px}
 .pickhd small{display:block;font:500 12px/1 "Prompt",sans-serif;letter-spacing:.34em;color:var(--mute);text-transform:uppercase;margin-bottom:12px}
 .pickhd h3{margin:0;font-size:30px;font-weight:600}
@@ -1193,6 +1214,21 @@ $("nuAdd").onclick=function(){
   ROLES[g].users.push(n);saveUsers();usrUI();$("nuName").value="";toast("เพิ่ม "+n+" แล้ว")};
 $("nuName").addEventListener("keydown",function(e){if(e.key==="Enter")$("nuAdd").click()});
 pullUsers();
+
+/* ใส่ป้ายชื่อคอลัมน์ให้แต่ละช่อง เพื่อแสดงเป็นการ์ดบนมือถือ (บนคอมไม่มีผล) */
+function mobTables(root){
+  root.querySelectorAll("table").forEach(function(t){
+    var hs=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent.trim()});if(!hs.length)return;
+    t.classList.add("mc");
+    t.querySelectorAll("tbody tr").forEach(function(tr){var ci=0;[].forEach.call(tr.children,function(td){var i=ci;ci+=td.colSpan||1;
+      if(td.dataset.l===undefined)td.dataset.l=(td.colSpan>1?"":hs[i])||"";
+      if(td.querySelector("button")&&!td.classList.contains("act"))td.classList.add("act");
+      if(hs[i]==="เบอร์"||hs[i]==="เบอร์ที่ปลด")td.classList.add("key")})})
+  })
+}
+["accTab","histTab","res","relBody"].forEach(function(id){var el=$(id);if(!el)return;
+  var run=function(){mobTables(el)};run();
+  new MutationObserver(function(){if(window.innerWidth<=700)run()}).observe(el,{childList:true,subtree:true})});
 Promise.all([kvGet("user"),kvGet("bookings2"),kvGet("data"),kvGet("map2"),kvGet("handle"),kvGet("flags"),kvGet("session"),kvGet("accdone"),kvGet("releases"),kvGet("acclog")]).then(function(v){
   user=v[0]||"";B=v[1]||[];F=v[5]||{};
   if(v[6]){lastSess=v[6]}
