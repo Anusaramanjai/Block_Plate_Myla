@@ -902,10 +902,17 @@ function freezeSnaps(){
 function toLog(r){return{id:r.id,sys:r.sys,type:r.type,no_text:r.no,room:r.room||"",booked_by:r.by||"",booked_at:r.at||"",accepted_by:r.accBy,accepted_ts:r.accTs}}
 function fromLog(x){return{id:String(x.id),sys:x.sys,type:x.type,no:x.no_text,room:x.room||"",by:x.booked_by||"",at:x.booked_at||"",accBy:x.accepted_by||"",accTs:+x.accepted_ts||0}}
 function pushLog(list){return rq("POST","rpc/log_accept",{p:list.map(toLog)}).then(function(){list.forEach(function(r){delete r.u});kvSet("acclog",ALG)}).catch(function(){})}
+function accDone(b){var a=ALG.filter(function(x){return x.id===String(b.id)})[0];return !!(a&&(a.snap||a.su))}
+function sweepAccepted(){
+  var gone=[];B=B.filter(function(b){if(!b.accTs&&(accDone(b)||(ALG.some(function(x){return x.id===String(b.id)})&&bkInfo(b)))){gone.push(b);return false}return true});
+  BX=BX.filter(function(b){return !ALG.some(function(x){return x.id===String(b.id)})});
+  if(gone.length){kvSet("bookings2",B);if(online())gone.forEach(function(g){delHold(g.id).catch(function(){})})}
+  if(S.rows&&S.rows.length)try{reconcile()}catch(e){}
+}
 function ageTxt(b){var d=Math.floor((Date.now()-(+b.id||Date.now()))/86400000);return d<1?"วันนี้":'<span style="color:#ff6fa3;font-weight:600">ค้างมา '+d+" วัน</span>"}
 function accUI(){
   var box=$("accBox");if(!box)return;var prod=!can("book");
-  var pend=B.filter(function(b){return!b.accTs&&b.sys===S.sys}).concat(prod?BX.filter(function(b){return b.sys===S.sys}):[]).sort(function(a,b){return prod?(+a.id||0)-(+b.id||0):(+b.id||0)-(+a.id||0)});
+  var pend=B.filter(function(b){return!b.accTs&&b.sys===S.sys&&!accDone(b)}).concat(prod?BX.filter(function(b){return b.sys===S.sys}):[]).sort(function(a,b){return prod?(+a.id||0)-(+b.id||0):(+b.id||0)-(+a.id||0)});
   var show=!$("detail").hidden&&(can("accept")||pend.length>0);box.hidden=!show;if(!show)return;
   box.style.borderColor=pend.length?"var(--yel)":"";
   $("accHead").textContent=(off()?"Printing Plate":"Block")+" / Plate Die-cut / Mylar รอรับ ("+pend.length+")";
@@ -973,13 +980,18 @@ function detectReleases(prev){
     toast("บันทึกรายการปลดวันที่ "+dk+" จำนวน "+add.length+" เบอร์");
   }catch(e){}
 }
+function retryDone(){
+  var du=REL.filter(function(r){return r.du&&r.doneAt&&!r.u});if(!du.length||!online()||!can("release"))return;
+  var by=du[0].doneBy||user;
+  rq("POST","rpc/mark_released",{p_ids:du.map(function(r){return r.id}),p_by:by}).then(function(){du.forEach(function(r){delete r.du});kvSet("releases",REL)}).catch(function(){})
+}
 function markReleased(ids){
   if(!can("release")){toast("ไม่มีสิทธิ์กดปลด");return}
   var hit=REL.filter(function(r){return ids.indexOf(r.id)>=0&&!r.doneAt});if(!hit.length)return;
-  var now=Date.now();hit.forEach(function(r){r.doneBy=user;r.doneAt=now});kvSet("releases",REL);render();toast("บันทึก “ปลดแล้ว” "+hit.length+" เบอร์ โดย "+user);
-  if(online())rq("POST","rpc/mark_released",{p_ids:hit.map(function(r){return r.id}),p_by:user}).catch(function(e){
-    hit.forEach(function(r){r.doneBy="";r.doneAt=0});kvSet("releases",REL);render();
-    toast(/PGRST202|mark_released|404/.test(String(e.status)+" "+e.message)?"ฐานข้อมูลยังไม่รองรับ · ให้ผู้ดูแลรัน release_migration.sql ก่อน":"บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต")});
+  var now=Date.now();hit.forEach(function(r){r.doneBy=user;r.doneAt=now;r.du=1});kvSet("releases",REL);render();toast("บันทึก “ปลดแล้ว” "+hit.length+" เบอร์ โดย "+user);
+  if(online())rq("POST","rpc/mark_released",{p_ids:hit.map(function(r){return r.id}),p_by:user}).then(function(){hit.forEach(function(r){delete r.du});kvSet("releases",REL)}).catch(function(e){
+    if(/PGRST202|PGRST203|mark_released|404|42883/.test(String(e.status)+" "+e.message)){hit.forEach(function(r){r.doneBy="";r.doneAt=0;delete r.du});kvSet("releases",REL);render();toast("ฐานข้อมูลยังไม่รองรับ “ปลดแล้ว” · ให้ผู้ดูแลรัน release_migration.sql ใน Supabase ก่อน")}
+    else toast("บันทึกในเครื่องแล้ว แต่ส่งขึ้นฐานข้อมูลไม่สำเร็จ · ระบบจะส่งซ้ำอัตโนมัติ")});
 }
 function relNo(r){return r.type==="block"&&r.sys!=="offset"?String(r.no).replace(/^(\d)-/,"0$1-"):r.no}
 function relRoom(r){try{if(r.sys==="offset"&&(r.type==="block"||r.type==="mylar")){var q=capNos(r.no,r.type)[0];return q?roomOf(r.type,q.n):""}var p=parseBn(r.no);return p?roomOf(r.type,p.c):""}catch(e){return""}}
@@ -1112,7 +1124,7 @@ function pullAll(){
     var wasOff=!netOK;netOK=true;
     PA=B.filter(function(b){return b.accTs&&b.accBy===user});B=v[0].map(fromR);BX=[];kvSet("bookings2",B);
     F={};v[1].forEach(function(f){F[f.key]={note:f.note||"",by:f.by_user||"",at:f.at_text||""}});kvSet("flags",F);
-    if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});REL=srv.concat(loc);kvSet("releases",REL);if(loc.length&&can("upload"))pushRel(loc)}
+    if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});var pd={};REL.forEach(function(r){if(r.doneAt&&r.du)pd[r.id]=r});REL=srv.concat(loc);REL.forEach(function(r){var q=pd[r.id];if(q&&!r.doneAt){r.doneAt=q.doneAt;r.doneBy=q.doneBy;r.du=1}});kvSet("releases",REL);retryDone();if(loc.length&&can("upload"))pushRel(loc)}
     if(v[4]){var loc0={};ALG.forEach(function(r){if(r.snap)loc0[r.id]=r.snap});var sv={};(v[5]||[]).forEach(function(x){sv[x.id]={code:x.code||"",cust:x.cust||"",prod:x.prod||"",mat:x.mat||"",mach:x.mach||"",at:+x.at||0}});var ss=v[4].map(fromLog),ll=ALG.filter(function(r){return r.u&&!ss.some(function(s){return s.id===r.id})});ALG=ss.concat(ll);var up=[];ALG.forEach(function(r){if(sv[r.id])r.snap=sv[r.id];else if(loc0[r.id]&&!r.snap){r.snap=loc0[r.id];if(v[5])up.push(r)}});kvSet("acclog",ALG);if(ll.length)pushLog(ll);if(up.length)pushSnap(up)}
     var m=v[2][0];
     if(m&&+m.ver!==S.remoteVer)return rq("GET","excel_snapshot?select=*&id=eq.1").then(function(x){var r=x[0];
@@ -1120,7 +1132,7 @@ function pullAll(){
       S.headers=r.headers;S.rows=r.rows;S.name=r.name;S.fileTime=+r.file_time;S.remoteVer=+r.ver;
       autoMap();if(r.map){var am=S.map;S.map=r.map;FD.forEach(function(f){if(S.map[f[0]]===undefined)S.map[f[0]]=am[f[0]]})}
       kvSet("data",{h:S.headers,r:S.rows,n:S.name,t:S.fileTime,v:S.remoteVer});kvSet("map2",S.map);mapUI();stats();if(ps){try{detectReleases(ps)}catch(e){}}});
-  }).then(function(){pulling=false;freezeSnaps();trackDone();if(roleKey)whoUI();render()},function(e){pulling=false;netErr()});
+  }).then(function(){pulling=false;sweepAccepted();freezeSnaps();trackDone();if(roleKey)whoUI();render()},function(e){pulling=false;netErr()});
 }
 setInterval(function(){if(!document.hidden&&roleKey)pullAll()},30000);
 /* โหลดไฟล์ Excel ใหม่อัตโนมัติ เมื่อไฟล์ถูกอัปเดต (เช่นจาก Task Scheduler ที่สั่ง Refresh ไว้) — เฉพาะผู้มีสิทธิ์อัปโหลด */
