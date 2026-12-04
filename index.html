@@ -70,6 +70,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
 /* ---- มือถือ: ตารางยาว -> การ์ดต่อรายการ ---- */
 @media (max-width:700px){
  .modes{grid-template-columns:repeat(2,1fr)!important}
+ .atabs{padding:10px 10px 2px}.atabs button{padding:8px 11px;font-size:13px;gap:6px}
  #accTab,#histTab,#res,#relBody .tw,#accBox .tw{max-height:none!important;overflow:visible!important}
  table.mc{font-size:14px}
  table.mc thead{display:none}
@@ -81,12 +82,21 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
  table.mc td[data-l=""]::before{display:none}
  table.mc td[data-l=""]{justify-content:flex-start;text-align:left}
  table.mc td.key{order:-1;font-size:20px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+ table.mc td.tagc{order:-2;justify-content:flex-start;text-align:left;padding-bottom:8px}
  table.mc td.act{order:99;display:flex;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
  table.mc td.act::before{display:none}
  table.mc td.act .btn{flex:1;padding:13px 10px!important;font-size:16px!important;margin:0!important}
  .relcols{grid-template-columns:1fr}.relcol{padding:0 4px}.relcol+.relcol{border-left:0;border-top:3px solid var(--line);margin-top:16px;padding-top:14px}
  .dh{flex-wrap:wrap;gap:8px}.dh h1{font-size:30px}
 }
+.atabs{display:flex;gap:8px;padding:12px 14px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.atabs button{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.atabs button b{min-width:22px;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.1);font-size:12px;text-align:center}
+.atabs button.on{background:var(--cyan);border-color:var(--cyan);color:#fff}
+.atabs button.on b{background:rgba(0,0,0,.25)}
+.atabs button.has:not(.on) b{background:var(--yel);color:#10283a}
+.tag2{display:inline-block;padding:3px 10px;border-radius:99px;background:#6b4fbb;color:#fff;font-size:12px;font-weight:600;white-space:normal}
+.tag2.p{background:#3b5d7a}
 .pickhd{text-align:center;margin:18px 0 30px}
 .pickhd small{display:block;font:500 12px/1 "Prompt",sans-serif;letter-spacing:.34em;color:var(--mute);text-transform:uppercase;margin-bottom:12px}
 .pickhd h3{margin:0;font-size:30px;font-weight:600}
@@ -207,7 +217,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
   </div>
   <div id="detail" hidden>
    <div class="dh"><button class="btn l" id="back">← เลือกระบบ</button><h1 id="dt">Flexo</h1><div class="sp"></div><button class="btn l" id="btnCsv">ส่งออกรายการจอง Excel</button></div>
-   <div class="win" id="accBox" style="margin-bottom:16px" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span id="accHead">รอรับ</span></div><div class="tw" id="accTab" style="max-height:300px"></div></div>
+   <div class="win" id="accBox" style="margin-bottom:16px" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span id="accHead">รอรับ</span></div><div class="atabs" id="accTabs"></div><div class="tw" id="accTab" style="max-height:300px"></div></div>
    <div class="modes"><button class="mode on" data-m="reg">ลงทะเบียน (จอง) Block / Plate / Mylar</button><button class="mode" data-m="find">ค้นหาข้อมูล Block / Plate / Mylar</button><button class="mode" data-m="db">ฐานข้อมูลเบอร์ Block / Plate / Mylar</button><button class="mode" data-m="rel">ปลดจากวางแผน</button><button class="mode" data-m="hist">ประวัติการรับ</button></div>
    <div class="win" id="regBox" style="margin-bottom:16px"><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ลงทะเบียน (จอง) เบอร์ใหม่</div>
     <div class="pad">
@@ -431,13 +441,13 @@ function render0(){
       if(b2.every(function(x){return x===sb})&&m2.every(function(x){return x===sm}))return;
       var o2={};for(var k in o)o2[k]=o[k];
       o2.sys=(eb[0]&&eb[0].mach)||(em[0]&&em[0].mach)||o.sys;o2.block=b2.join(" , ");o2.plate="";o2.mylar=m2.join(" , ");
-      ents.push({r:r,o:o2,x:1})}
+      ents.push({r:r,o:o2,x:1,mach:o2.sys,b:b2.join(", "),m:m2.join(", ")});ents[ents.length-2].p2=1}
   });
   var rs=ents.filter(function(e){var o=e.o;return ok([o.block,o.plate,o.mylar].join(" "),qn)&&ok(o.mat,qm)&&ok(o.prod,qp)&&ok(o.custcode||"",qc)});
   var cols=["custcode","cust","prod","mat","sys","block","plate","mylar","L","W","H"].map(function(k){return FD.filter(function(f){return f[0]===k})[0]}),h="<table><thead><tr><th>ลำดับ</th>"+cols.map(function(c){return "<th>"+(c[0]==="block"&&off()?"Printing Plate-No.":c[1])+"</th>"}).join("")+"<th></th></tr></thead><tbody>",i=0;
   var line=function(o,first,last){return "<tr><td>"+first+"</td>"+cols.map(function(c){return "<td>"+esc(o[c[0]])+"</td>"}).join("")+"<td>"+last+"</td></tr>"};
   bs.forEach(function(b){h+=line(bobj(b),(b.accTs?'<span class="tag" style="background:#1d9e5a">รับแล้ว</span>':bkInfo(b)?'<span class="tag" style="background:#1ea0cf">เข้า Excel · รอรับ</span>':'<span class="tag">จอง</span>')+(b.room?' <small>'+esc(b.room)+(b.slot?' · '+esc(b.slot):'')+'</small>':''),accBtn(b)+'<button class="btn l" data-x="'+b.id+'" style="padding:3px 10px;font-size:12px">ยกเลิก</button>')});
-  rs.slice(0,300).forEach(function(e){h+=line(e.o,++i,e.x?'<span class="tag" style="background:#6b4fbb">เบอร์อีกเครื่อง (Remark)</span>':"")});
+  rs.slice(0,300).forEach(function(e){h+=line(e.o,++i,e.x?'<span class="tag2">เครื่องที่ 2 (อ่านจาก Remark) → '+esc(e.mach||"")+(e.b?" · Plate "+esc(e.b):"")+(e.m?" · Mylar "+esc(e.m):"")+"</span>":e.p2?'<span class="tag2 p">พิมพ์ 2 เครื่อง · ดูเครื่องที่ 2 ในการ์ดถัดไป</span>':"")});
   $("cnt").textContent=(rs.length+bs.length).toLocaleString()+" รายการ";
   $("res").innerHTML=(rs.length||bs.length)?h+"</tbody></table>"+(rs.length>300?'<div class="empty">แสดง 300 จาก '+rs.length.toLocaleString()+" แถว · พิมพ์ค้นหาเพื่อกรองเพิ่ม</div>":""):'<div class="empty">'+(S.rows.length?"ไม่พบข้อมูลที่ตรงกับคำค้น":"โหลดไฟล์ Excel เพื่อค้นหา")+"</div>";
 }
@@ -934,10 +944,14 @@ function ageTxt(b){var d=Math.floor((Date.now()-(+b.id||Date.now()))/86400000);r
 function accUI(){
   var box=$("accBox");if(!box)return;var prod=!can("book");
   var pend=B.filter(function(b){return!b.accTs&&b.sys===S.sys&&!accDone(b)}).concat(prod?BX.filter(function(b){return b.sys===S.sys}):[]).sort(function(a,b){return prod?(+a.id||0)-(+b.id||0):(+b.id||0)-(+a.id||0)});
-  var show=!$("detail").hidden&&(can("accept")||pend.length>0);box.hidden=!show;if(!show)return;
-  box.style.borderColor=pend.length?"var(--yel)":"";
-  $("accHead").textContent=(off()?"Printing Plate":"Block")+" / Plate Die-cut / Mylar รอรับ ("+pend.length+")";
-  $("accTab").innerHTML=pend.length?(prod?'<div class="empty" style="padding:8px 12px;text-align:left">ตรวจสอบ Cust-Code / ชื่อลูกค้า / PC / Material ให้ตรงกับข้อมูลที่ได้รับก่อนกดรับ · ข้อมูลดึงจาก Excel อัตโนมัติทุก 30 วินาที</div>':"")+'<table><thead><tr><th>จองเมื่อ</th><th>ประเภท</th><th>เบอร์</th><th>ห้อง</th><th>ผู้จอง</th><th>Cust-Code</th><th>ชื่อลูกค้า</th><th>PC</th><th>Material</th><th>Machine</th><th>'+(prod?"ค้างมา":"เวลาที่เหลือ")+'</th><th></th></tr></thead><tbody>'+pend.map(function(b){var i=bkInfo(b);return"<tr><td>"+esc(b.at||"")+"</td><td>"+esc(tn(b.type,b.sys))+"</td><td><b>"+esc(b.no)+"</b></td><td>"+esc(b.room||"")+"</td><td>"+esc(b.by||"")+"</td>"+(i?"<td>"+esc(i.code||"")+"</td><td>"+esc(i.cust||"")+"</td><td>"+esc(i.prod||"")+"</td><td>"+esc(i.mat||"")+"</td><td><b>"+esc(i.mach||"")+"</b></td>":'<td colspan="5" style="color:var(--mute)">รอข้อมูลจาก Excel (Scheduling ยังไม่ได้ Update Data)</td>')+"<td>"+(prod?ageTxt(b):esc(holdLeft(b)))+"</td><td>"+accBtn(b)+(can("book")&&!b.accTs&&(can("cancelAny")||b.by===user)?'<button class="btn l" data-xc="'+b.id+'" style="padding:3px 10px;font-size:12px">ยกเลิกจอง</button>':"")+"</td></tr>"}).join("")+"</tbody></table>":'<div class="empty">ไม่มีรายการรอรับ</div>';
+  var allp=pend,tsel=S.accT||"all";
+  if(tsel!=="all"&&!allp.some(function(x){return x.type===tsel})&&false)tsel="all";
+  if(tsel!=="all")pend=pend.filter(function(x){return x.type===tsel});
+  var show=!$("detail").hidden&&(can("accept")||allp.length>0);box.hidden=!show;if(!show)return;
+  box.style.borderColor=allp.length?"var(--yel)":"";
+  $("accTabs").innerHTML=[["all","ทั้งหมด"],["block",tn("block",S.sys)],["plate",tn("plate",S.sys)],["mylar",tn("mylar",S.sys)]].map(function(t){var n=t[0]==="all"?allp.length:allp.filter(function(x){return x.type===t[0]}).length;return'<button data-at="'+t[0]+'" class="'+(tsel===t[0]?"on ":"")+(n?"has":"")+'">'+esc(t[1])+" <b>"+n+"</b></button>"}).join("");
+  $("accHead").textContent=(off()?"Printing Plate":"Block")+" / Plate Die-cut / Mylar รอรับ ("+allp.length+")";
+  $("accTab").innerHTML=pend.length?(prod?'<div class="empty" style="padding:8px 12px;text-align:left">ตรวจสอบ Cust-Code / ชื่อลูกค้า / PC / Material ให้ตรงกับข้อมูลที่ได้รับก่อนกดรับ · ข้อมูลดึงจาก Excel อัตโนมัติทุก 30 วินาที</div>':"")+'<table><thead><tr><th>จองเมื่อ</th><th>ประเภท</th><th>เบอร์</th><th>ห้อง</th><th>ผู้จอง</th><th>Cust-Code</th><th>ชื่อลูกค้า</th><th>PC</th><th>Material</th><th>Machine</th><th>'+(prod?"ค้างมา":"เวลาที่เหลือ")+'</th><th></th></tr></thead><tbody>'+pend.map(function(b){var i=bkInfo(b);return"<tr><td>"+esc(b.at||"")+"</td><td>"+esc(tn(b.type,b.sys))+"</td><td><b>"+esc(b.no)+"</b></td><td>"+esc(b.room||"")+"</td><td>"+esc(b.by||"")+"</td>"+(i?"<td>"+esc(i.code||"")+"</td><td>"+esc(i.cust||"")+"</td><td>"+esc(i.prod||"")+"</td><td>"+esc(i.mat||"")+"</td><td><b>"+esc(i.mach||"")+"</b></td>":'<td colspan="5" style="color:var(--mute)">รอข้อมูลจาก Excel (Scheduling ยังไม่ได้ Update Data)</td>')+"<td>"+(prod?ageTxt(b):esc(holdLeft(b)))+"</td><td>"+accBtn(b)+(can("book")&&!b.accTs&&(can("cancelAny")||b.by===user)?'<button class="btn l" data-xc="'+b.id+'" style="padding:3px 10px;font-size:12px">ยกเลิกจอง</button>':"")+"</td></tr>"}).join("")+"</tbody></table>":'<div class="empty">ไม่มีรายการรอรับ'+(tsel!=="all"?" ในหมวด "+esc(tn(tsel,S.sys)):"")+'</div>';
 }
 var MTH=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
 function ymFill(sy,sm,pairs){
@@ -1215,6 +1229,9 @@ $("nuAdd").onclick=function(){
 $("nuName").addEventListener("keydown",function(e){if(e.key==="Enter")$("nuAdd").click()});
 pullUsers();
 
+try{S.accT=localStorage.getItem("tcsb_accT")||"all"}catch(e){S.accT="all"}
+$("accTabs").addEventListener("click",function(e){var b=e.target.closest("[data-at]");if(!b)return;S.accT=b.dataset.at;try{localStorage.setItem("tcsb_accT",S.accT)}catch(x){}accUI()});
+
 /* ใส่ป้ายชื่อคอลัมน์ให้แต่ละช่อง เพื่อแสดงเป็นการ์ดบนมือถือ (บนคอมไม่มีผล) */
 function mobTables(root){
   root.querySelectorAll("table").forEach(function(t){
@@ -1223,6 +1240,7 @@ function mobTables(root){
     t.querySelectorAll("tbody tr").forEach(function(tr){var ci=0;[].forEach.call(tr.children,function(td){var i=ci;ci+=td.colSpan||1;
       if(td.dataset.l===undefined)td.dataset.l=(td.colSpan>1?"":hs[i])||"";
       if(td.querySelector("button")&&!td.classList.contains("act"))td.classList.add("act");
+      if(td.querySelector(".tag2"))td.classList.add("tagc");
       if(hs[i]==="เบอร์"||hs[i]==="เบอร์ที่ปลด")td.classList.add("key")})})
   })
 }
