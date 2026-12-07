@@ -1016,9 +1016,21 @@ function detectReleases(prev){
   }catch(e){}
 }
 function retryDone(){
+  var uu=REL.filter(function(r){return r.uu&&!r.doneAt});
+  if(uu.length&&online()&&can("release"))rq("POST","rpc/unmark_released",{p_ids:uu.map(function(r){return r.id})}).then(function(){uu.forEach(function(r){delete r.uu});kvSet("releases",REL)}).catch(function(){});
   var du=REL.filter(function(r){return r.du&&r.doneAt&&!r.u});if(!du.length||!online()||!can("release"))return;
   var by=du[0].doneBy||user;
   rq("POST","rpc/mark_released",{p_ids:du.map(function(r){return r.id}),p_by:by}).then(function(){du.forEach(function(r){delete r.du});kvSet("releases",REL)}).catch(function(){})
+}
+function unmarkReleased(ids){
+  if(!can("release")){toast("ไม่มีสิทธิ์");return}
+  var hit=REL.filter(function(r){return ids.indexOf(r.id)>=0&&r.doneAt});if(!hit.length)return;
+  if(!confirm("ยกเลิกการปลด "+hit.map(relNo).join(", ")+" ?\nรายการจะกลับไปอยู่ฝั่ง “รอปลด” วันที่เดิม"))return;
+  var old=hit.map(function(r){return[r.doneBy,r.doneAt]});
+  hit.forEach(function(r){r.doneBy="";r.doneAt=0;r.uu=1;delete r.du});kvSet("releases",REL);render();toast("ยกเลิกปลด "+hit.length+" เบอร์ · กลับไปรอปลดแล้ว");
+  if(online())rq("POST","rpc/unmark_released",{p_ids:hit.map(function(r){return r.id})}).then(function(){hit.forEach(function(r){delete r.uu});kvSet("releases",REL)}).catch(function(e){
+    if(/PGRST202|PGRST203|unmark_released|404|42883/.test(String(e.status)+" "+e.message)){hit.forEach(function(r,i){r.doneBy=old[i][0];r.doneAt=old[i][1];delete r.uu});kvSet("releases",REL);render();toast("ฐานข้อมูลยังไม่รองรับ “ยกเลิกปลด” · ให้ผู้ดูแลรัน release_migration.sql ใน Supabase ก่อน")}
+    else toast("บันทึกในเครื่องแล้ว แต่ส่งขึ้นฐานข้อมูลไม่สำเร็จ · ระบบจะส่งซ้ำอัตโนมัติ")})
 }
 function markReleased(ids){
   if(!can("release")){toast("ไม่มีสิทธิ์กดปลด");return}
@@ -1065,7 +1077,7 @@ function relUI(){
     sel("type",S.relType,[["","ทุกประเภท"],["block",tn("block",S.sys)],["plate",tn("plate",S.sys)],["mylar",tn("mylar",S.sys)]])+sel("st",S.relSt,[["","ทุกสถานะ"],["todo","รอปลด"],["done","ปลดแล้ว"]])+'</div>'+
     '<div class="stats" style="margin-bottom:10px"><span>ทั้งหมด <b>'+tot.length+'</b></span><span>ปลดแล้ว <b>'+dn+'</b></span><span>รอปลด <b>'+(tot.length-dn)+'</b></span><span>แสดงอยู่ <b>'+rows.length+'</b></span></div>'+
     '<div class="relbar">'+(pr?'<button class="btn c" data-ra="all"'+(rows.some(function(x){return!x.doneAt})?"":" disabled")+'>✔ ปลดทั้งหมด ('+rows.filter(function(x){return!x.doneAt}).length+" รายการ)</button>":"")+'<button class="btn l" data-ra="xls">ดาวน์โหลด Excel</button><button class="btn l" data-ra="pdf">ดาวน์โหลด PDF</button></div>'+
-    (rows.length?'<div class="tw" style="max-height:520px"><table><thead><tr>'+REL_H.slice(0,9).map(function(h){return"<th>"+h+"</th>"}).join("")+"<th>สถานะ</th><th></th></tr></thead><tbody>"+rows.map(function(r,i){var c=relCells(r,i);return"<tr>"+c.slice(0,9).map(function(x,j){return"<td>"+(j===2?"<b>"+esc(x)+"</b>":esc(x))+"</td>"}).join("")+"<td>"+(r.doneAt?'<span class="st used">ปลดแล้ว</span> '+esc(r.doneBy)+" · "+esc(c[11]):'<span class="st hold">รอปลด</span>')+"</td><td>"+(!r.doneAt&&pr?'<button class="btn c" data-rel="'+esc(r.id)+'" style="padding:5px 14px;font-size:14px;white-space:nowrap">✔ ปลดแล้ว</button>':"")+"</td></tr>"}).join("")+"</tbody></table></div>":(S.relSt==="todo"&&dn?'<div class="empty">ปลดครบทุกรายการแล้ว<br><br><button class="btn c" data-ra="showdone">ดูรายการที่ปลดแล้ว ›</button></div>':'<div class="empty">ไม่พบรายการตามตัวกรอง</div>'));
+    (rows.length?'<div class="tw" style="max-height:520px"><table><thead><tr>'+REL_H.slice(0,9).map(function(h){return"<th>"+h+"</th>"}).join("")+"<th>สถานะ</th><th></th></tr></thead><tbody>"+rows.map(function(r,i){var c=relCells(r,i);return"<tr>"+c.slice(0,9).map(function(x,j){return"<td>"+(j===2?"<b>"+esc(x)+"</b>":esc(x))+"</td>"}).join("")+"<td>"+(r.doneAt?'<span class="st used">ปลดแล้ว</span> '+esc(r.doneBy)+" · "+esc(c[11]):'<span class="st hold">รอปลด</span>')+"</td><td>"+(pr?(!r.doneAt?'<button class="btn c" data-rel="'+esc(r.id)+'" style="padding:5px 14px;font-size:14px;white-space:nowrap">✔ ปลดแล้ว</button>':'<button class="btn l" data-unrel="'+esc(r.id)+'" style="padding:5px 14px;font-size:14px;white-space:nowrap">↩ ยกเลิกปลด</button>'):"")+"</td></tr>"}).join("")+"</tbody></table></div>":(S.relSt==="todo"&&dn?'<div class="empty">ปลดครบทุกรายการแล้ว<br><br><button class="btn c" data-ra="showdone">ดูรายการที่ปลดแล้ว ›</button></div>':'<div class="empty">ไม่พบรายการตามตัวกรอง</div>'));
 }
 function relXls(){
   var rows=relView();if(!rows.length){toast("ไม่มีรายการให้ดาวน์โหลด");return}
@@ -1083,6 +1095,7 @@ function relPdf(){
 ["ry","rm"].forEach(function(i){$(i).addEventListener("change",render)});$("rq").addEventListener("input",render);
 $("relBody").addEventListener("click",function(e){
   var d=e.target.closest("[data-day]");if(d){S.relDay=d.dataset.day;S.relType="";S.relSt=d.dataset.st||"";render();return}
+  var ur=e.target.closest("[data-unrel]");if(ur){unmarkReleased([ur.dataset.unrel]);return}
   var r=e.target.closest("[data-rel]");if(r){markReleased([r.dataset.rel]);return}
   var a=e.target.closest("[data-ra]");if(!a)return;var k=a.dataset.ra;
   if(k==="back"){S.relDay="";render()}
@@ -1159,7 +1172,7 @@ function pullAll(){
     var wasOff=!netOK;netOK=true;
     PA=B.filter(function(b){return b.accTs&&b.accBy===user});B=v[0].map(fromR);BX=[];kvSet("bookings2",B);
     F={};v[1].forEach(function(f){F[f.key]={note:f.note||"",by:f.by_user||"",at:f.at_text||""}});kvSet("flags",F);
-    if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});var pd={};REL.forEach(function(r){if(r.doneAt&&r.du)pd[r.id]=r});REL=srv.concat(loc);REL.forEach(function(r){var q=pd[r.id];if(q&&!r.doneAt){r.doneAt=q.doneAt;r.doneBy=q.doneBy;r.du=1}});kvSet("releases",REL);retryDone();if(loc.length&&can("upload"))pushRel(loc)}
+    if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});var pd={},pu={};REL.forEach(function(r){if(r.doneAt&&r.du)pd[r.id]=r;if(r.uu)pu[r.id]=1});REL=srv.concat(loc);REL.forEach(function(r){var q=pd[r.id];if(q&&!r.doneAt){r.doneAt=q.doneAt;r.doneBy=q.doneBy;r.du=1}if(pu[r.id]){r.doneAt=0;r.doneBy="";r.uu=1}});kvSet("releases",REL);retryDone();if(loc.length&&can("upload"))pushRel(loc)}
     if(v[4]){var loc0={};ALG.forEach(function(r){if(r.snap)loc0[r.id]=r.snap});var sv={};(v[5]||[]).forEach(function(x){sv[x.id]={code:x.code||"",cust:x.cust||"",prod:x.prod||"",mat:x.mat||"",mach:x.mach||"",at:+x.at||0}});var ss=v[4].map(fromLog),ll=ALG.filter(function(r){return r.u&&!ss.some(function(s){return s.id===r.id})});ALG=ss.concat(ll);var up=[];ALG.forEach(function(r){if(sv[r.id])r.snap=sv[r.id];else if(loc0[r.id]&&!r.snap){r.snap=loc0[r.id];if(v[5])up.push(r)}});kvSet("acclog",ALG);if(ll.length)pushLog(ll);if(up.length)pushSnap(up)}
     var m=v[2][0];
     if(m&&+m.ver!==S.remoteVer)return rq("GET","excel_snapshot?select=*&id=eq.1").then(function(x){var r=x[0];
