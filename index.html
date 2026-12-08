@@ -628,6 +628,8 @@ function parseNos(v){
   if(!m)return[];var c=String(nm(m[1]));
   return m[2].split(",").map(function(x){return{c:c,n:nm(x)}});
 }
+/* Flexo: Block ใช้ "-" (12-050) · Plate/Mylar ใช้ "/" (01/014) — รูปแบบอื่นเป็นเบอร์ของโรงอื่น */
+function parseNosT(v,t){var s=String(v||"");if(t==="block"&&s.indexOf("/")>=0&&s.indexOf("-")<0)return[];if((t==="plate"||t==="mylar")&&s.indexOf("-")>=0&&s.indexOf("/")<0)return[];return parseNos(s)}
 function parseBn(s){return parseNos(s)[0]||null}
 var BLK=[[11,39,100],[41,50,50],[51,60,100],[62,70,100],[72,73,100]];
 var PLT={"CENTER":[1,2,3,5,7,8,9,11],"AP1600-1":[10,13],"3FMR108":[12],"Bobst":[14,15]};
@@ -649,12 +651,25 @@ function lay(t,c){
   if(blkPer(c)===50){var b=n%2===1?n:n-1;return[{c:String(b),lo:1,hi:50},{c:String(b+1),lo:1,hi:50}]}
   return[{c:String(n),lo:1,hi:50},{c:String(n),lo:51,hi:100}];
 }
+/* เบอร์ Flexo ที่มีอยู่จริงในระบบของเรา (ตู้/ชั้น/ช่วงเลข) — เบอร์ของโรงอื่นที่ไม่อยู่ในระบบจะไม่นับ */
+function flxOk(t,c,n){c=nm(c);n=+n;if(!(c>0)||!(n>=1))return false;
+  if(t==="block"){var per=blkPer(c);return per>0&&n<=100&&(per!==50||n<=50)}
+  if(t==="plate"){var ok=false;for(var r in PLT)if(PLT[r].indexOf(c)>=0)ok=true;return ok&&n<=pltCount(c)}
+  if(t==="mylar"){return MYL.CENTER.indexOf(c)>=0&&n<=(MYC[c]||[100,200])[1]}
+  return true}
+var BKC={k:"",s:null};
+/* เบอร์ Flexo ที่เคยจองในระบบเรา (รอรับ + ประวัติการรับ) — เบอร์ที่ไม่เคยจองในระบบ ถือว่าไม่ใช่ของเรา */
+function bookedSet(){
+  var k=B.length+"|"+(typeof BX!=="undefined"?BX.length:0)+"|"+ALG.length;if(BKC.k===k&&BKC.s)return BKC.s;
+  var s={};[].concat(B,typeof BX!=="undefined"?BX:[],ALG).forEach(function(b){if(!b||b.sys!=="flexo")return;parseNos(b.no).forEach(function(q){s[b.type+"|"+sid(b.type,q.c,q.n)]=1});(b.nos||[]).forEach(function(x){parseNos(x).forEach(function(q){s[b.type+"|"+sid(b.type,q.c,q.n)]=1})})});
+  BKC={k:k,s:s};return s}
+function relValid(r){if(r.sys!=="flexo")return true;var p=parseNos(r.no)[0];if(!p)return true;return flxOk(r.type,p.c,p.n)}
 function sid(t,c,n){return t==="plate"||t==="mylar"?pad(nm(c),2)+"/"+pad3(n):nm(c)+"-"+pad3(n)}
 function bnList(t,c,s,k){var a=[];for(var j=0;j<k;j++)a.push(sid(t,c,s+j));return a}
 function joinNo(a){return a.map(function(x,i){return i?x.replace(/^.*[-\/]/,""):x}).join(",")}
 function occFor(t,x){
   var occ={},m=S.map,col=m[t];
-  if(col>=0)(t==="plate"?S.rows:rowsFor()).forEach(function(r){var ps=parseNos(r[col]);if(!ps.length)return;
+  if(col>=0)(t==="plate"?S.rows:rowsFor()).forEach(function(r){var ps=parseNosT(r[col],t);if(!ps.length)return;
     var g=function(k){return m[k]>=0?r[m[k]]:""};
     var o={code:g("custcode"),cust:g("cust"),prod:g("prod"),mat:g("mat"),mach:g("sys")};o.used=!!(o.code||o.cust||o.prod||o.mat||o.mach);
     ps.forEach(function(p){var c=occ[p.c]||(occ[p.c]={});if(!c[p.n]||(o.used&&!c[p.n].used))c[p.n]=o})});
@@ -806,7 +821,7 @@ function expireHolds(){
 function holdLeft(b){if(b.accTs)return "รับแล้วโดย "+(b.accBy||"Production")+" · ไม่นับเวลา (ค้างจนเบอร์เข้า Excel)";if(stopped(b))return "เข้าระบบแล้ว · (รอ Production กดรับ)";if(!can("book"))return "รอ Production กดรับ";var m=Math.max(0,holdMs(b)-(Date.now()-b.id));var dy=Math.floor(m/86400000),hr=Math.floor(m%86400000/3600000),mn=Math.floor(m%3600000/60000);return "เหลือ "+(dy?dy+" วัน ":"")+hr+" ชม. "+mn+" นาที"}
 function reconcile(){B=B.concat(BX);BX=[];var before=B.slice();
   var m=S.map,sets={block:{},plate:{},mylar:{}};
-  ["block","plate","mylar"].forEach(function(t){var col=m[t];if(col>=0)S.rows.forEach(function(r){parseNos(r[col]).forEach(function(p){sets[t][p.c+"|"+p.n]=1})})});
+  ["block","plate","mylar"].forEach(function(t){var col=m[t];if(col>=0)S.rows.forEach(function(r){parseNosT(r[col],t).forEach(function(p){sets[t][p.c+"|"+p.n]=1})})});
   var keep=[],n=0;
   B.forEach(function(b){
     if(b.sys==="offset"&&(b.type==="block"||b.type==="mylar")){var cc=m[b.type],pn=(b.nos||[])[0];
@@ -893,7 +908,7 @@ function accBtn(b){return can("accept")&&!b.accTs?'<button class="btn c" data-ac
 function bkInfo(b){
   var m=S.map,t=b.type,col=m[t];if(!(col>=0))return null;var nos=b.nos||[b.no],hit=null;
   if(b.sys==="offset"&&(t==="block"||t==="mylar")){S.rows.some(function(r){if(capNos(r[col],t).concat(exNos(r,t)).some(function(q){return cp(q.n,q.p)===nos[0]})){hit=r;return true}})}
-  else{var w=nos.map(parseBn).filter(Boolean).map(function(q){return q.c+"|"+q.n});S.rows.some(function(r){if(parseNos(r[col]).some(function(p){return w.indexOf(p.c+"|"+p.n)>=0})){hit=r;return true}})}
+  else{var w=nos.map(parseBn).filter(Boolean).map(function(q){return q.c+"|"+q.n});S.rows.some(function(r){if(parseNosT(r[col],t).some(function(p){return w.indexOf(p.c+"|"+p.n)>=0})){hit=r;return true}})}
   if(!hit)return null;var g=function(k){return m[k]>=0?hit[m[k]]:""};
   return{code:g("custcode"),cust:g("cust"),prod:g("prod"),mat:g("mat"),mach:g("sys")};
 }
@@ -995,7 +1010,7 @@ function relSnap(rows,map){
     rows.forEach(function(r){var mach=map.sys>=0?r[map.sys]:"",sys=OFFRE.test(mach)?"offset":"flexo",nums=[];
       var em={};
       if(sys==="offset"&&(t==="block"||t==="mylar")){capNos(r[col],t).forEach(function(q){nums.push(cp(q.n,q.p))});exNos(r,t,map).forEach(function(q){var c=cp(q.n,q.p);if(nums.indexOf(c)<0){nums.push(c);em[c]=q.mach}})}
-      else parseNos(r[col]).forEach(function(q){nums.push(sid(t,q.c,q.n))});
+      else parseNosT(r[col],t).forEach(function(q){if(flxOk(t,q.c,q.n))nums.push(sid(t,q.c,q.n))});
       var g=function(k){return map[k]>=0?r[map[k]]:""};
       nums.forEach(function(no){out[t+"|"+sys+"|"+no]={type:t,sys:sys,no:no,code:g("custcode"),cust:g("cust"),prod:g("prod"),mat:g("mat"),mach:em[no]||g("sys")}})})});
   return out;
@@ -1060,12 +1075,12 @@ function relView1(id){
 }
 function relNo(r){return r.type==="block"&&r.sys!=="offset"?String(r.no).replace(/^(\d)-/,"0$1-"):r.no}
 function relRoom(r){try{if(r.sys==="offset"&&(r.type==="block"||r.type==="mylar")){var q=capNos(r.no,r.type)[0];return q?roomOf(r.type,q.n):""}var p=parseBn(r.no);return p?roomOf(r.type,p.c):""}catch(e){return""}}
-function relDayRows(){return REL.filter(function(r){return r.sys===S.sys&&r.day===S.relDay})}
+function relDayRows(){return REL.filter(function(r){return r.sys===S.sys&&r.day===S.relDay&&relValid(r)})}
 function relView(){return relDayRows().filter(function(r){return(!S.relType||r.type===S.relType)&&(S.relSt==="done"?r.doneAt:S.relSt==="todo"?!r.doneAt:true)}).sort(function(a,b){return a.type===b.type?(relNo(a)>relNo(b)?1:relNo(a)<relNo(b)?-1:0):(a.type>b.type?1:-1)})}
 function relCells(r,i){return[i+1,tn(r.type,r.sys),relNo(r),relRoom(r),r.code,r.cust,r.prod,r.mat,r.mach,r.doneAt?"ปลดแล้ว":"รอปลด",r.doneAt?r.doneBy:"",r.doneAt?new Date(r.doneAt).toLocaleString("th-TH"):""]}
 var REL_H=["ลำดับ","ประเภท","เบอร์","ห้อง","Cust-Code","ชื่อลูกค้า","PC","Material","Machine","สถานะ","ปลดโดย","เวลาที่ปลด"];
 function relUI(){
-  var b=$("relBody"),all=REL.filter(function(r){return r.sys===S.sys});
+  var b=$("relBody"),all=REL.filter(function(r){return r.sys===S.sys&&relValid(r)});
   $("relTools").hidden=!!S.relDay;
   if(!S.relDay){
     ymFill($("ry"),$("rm"),all.map(function(r){return[+r.day.slice(4),+r.day.slice(2,4)]}));
