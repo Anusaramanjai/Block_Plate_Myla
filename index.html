@@ -220,7 +220,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
   <div id="detail" hidden>
    <div class="dh"><button class="btn l" id="back">← เลือกระบบ</button><h1 id="dt">Flexo</h1><div class="sp"></div><button class="btn l" id="btnCsv">ส่งออกรายการจอง Excel</button></div>
    <div class="win" id="accBox" style="margin-bottom:16px" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span id="accHead">รอรับ</span></div><div class="atabs" id="accTabs"></div><div class="tw" id="accTab" style="max-height:300px"></div></div>
-   <div class="modes"><button class="mode on" data-m="reg">ลงทะเบียน (จอง) Block / Plate / Mylar</button><button class="mode" data-m="find">ค้นหาข้อมูล Block / Plate / Mylar</button><button class="mode" data-m="db">ฐานข้อมูลเบอร์ Block / Plate / Mylar</button><button class="mode" data-m="rel">ปลดจากวางแผน</button><button class="mode" data-m="hist">ประวัติการรับ</button></div>
+   <div class="modes"><button class="mode on" data-m="reg">ลงทะเบียน (จอง) Block / Plate / Mylar</button><button class="mode" data-m="find">ค้นหาข้อมูล Block / Plate / Mylar</button><button class="mode" data-m="db">ฐานข้อมูลเบอร์ Block / Plate / Mylar</button><button class="mode" data-m="rel">ปลดจากวางแผน</button><button class="mode" data-m="hist">ประวัติการรับ</button><button class="mode" data-m="chg">ประวัติการเปลี่ยนแปลงเบอร์</button></div>
    <div class="win" id="regBox" style="margin-bottom:16px"><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ลงทะเบียน (จอง) เบอร์ใหม่</div>
     <div class="pad">
      <div id="st1"><h3 class="ttl" style="margin-top:0">เลือกประเภทที่ต้องการจอง</h3>
@@ -278,6 +278,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
     </div>
    </div>
    <div class="win" id="histBox" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ประวัติการรับ <span class="sp"></span><span id="histCnt" style="font-weight:400;font-size:12.5px"></span></div><div class="pad"><div class="ymbar"><select id="hy" aria-label="ปี"></select><select id="hm" aria-label="เดือน"></select><input id="hq" type="search" placeholder="ค้นหา เบอร์ / ผู้รับ / ผู้จอง / ลูกค้า / PC …" autocomplete="off"></div></div><div class="tw" id="histTab" style="max-height:560px"></div></div>
+   <div class="win" id="chgBox" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ประวัติการเปลี่ยนแปลงเบอร์ <span class="sp"></span><span id="chgCnt" style="font-weight:400;font-size:12.5px"></span></div><div class="atabs" id="chgTabs"></div><div class="pad"><div class="ymbar"><select id="cy" aria-label="ปี"></select><select id="cm" aria-label="เดือน"></select><input id="cq" type="search" placeholder="ค้นหา เบอร์เดิม / เบอร์ใหม่ / ลูกค้า / PC / Material …" autocomplete="off"><button class="btn l" id="cxls">ดาวน์โหลด Excel</button></div><div style="color:var(--mute);font-size:13px;margin:6px 0 8px">งานที่ถูกย้ายไปช่องใหม่ (PC · ชื่อลูกค้า · Material ตรงกัน) ไม่ใช่การปลด จึงมาอยู่ที่นี่แทนรายการปลด</div><div class="tw" id="chgTab" style="max-height:560px"></div></div></div>
    <div class="win" id="relBox" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span><span id="relHead">ปลดจากวางแผน</span></div><div class="pad" id="relTools" style="padding-bottom:0"><div class="ymbar"><select id="ry" aria-label="ปี"></select><select id="rm" aria-label="เดือน"></select><input id="rq" type="search" placeholder="ค้นหา เบอร์ / ลูกค้า / PC / Material / ผู้ปลด … (ดูว่าปลดวันไหน)" autocomplete="off"></div></div><div class="pad" id="relBody"></div></div>
    <div class="win" id="findBox"><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ค้นหาข้อมูล (เรียลไทม์) <span class="sp"></span><span id="cnt" style="font-weight:400;font-size:12.5px"></span></div>
     <div class="pad srch">
@@ -430,7 +431,7 @@ function render0(){
   expireHolds();labelsUI();
   ["flexo","offset"].forEach(function(s){$("c"+s[0].toUpperCase()+s.slice(1)).textContent=B.filter(function(b){return b.sys===s}).length+" รายการจอง"});
   document.querySelectorAll(".mode").forEach(function(e){e.classList.toggle("on",e.dataset.m===S.mode)});
-  $("regBox").hidden=S.mode!=="reg";$("findBox").hidden=S.mode!=="find";$("dbBox").hidden=S.mode!=="db";$("relBox").hidden=S.mode!=="rel";$("histBox").hidden=S.mode!=="hist";regUI();syncNo();if(S.mode==="db")dbUI();if(S.mode==="rel")relUI();if(S.mode==="hist")histUI();
+  $("regBox").hidden=S.mode!=="reg";$("findBox").hidden=S.mode!=="find";$("dbBox").hidden=S.mode!=="db";$("relBox").hidden=S.mode!=="rel";$("histBox").hidden=S.mode!=="hist";$("chgBox").hidden=S.mode!=="chg";regUI();syncNo();if(S.mode==="db")dbUI();if(S.mode==="rel")relUI();if(S.mode==="hist")histUI();if(S.mode==="chg")chgUI();
   var qn=toks("qNo"),qm=toks("qMat"),qp=toks("qPc"),qc=toks("qCc");
   var bs=B.filter(function(b){if(b.sys!==S.sys)return false;var o=bobj(b);return ok([o.block,o.plate,o.mylar].join(" "),qn)&&ok(o.mat,qm)&&ok(o.prod,qp)&&ok(o.custcode||"",qc)});
   var ents=[];
@@ -1024,6 +1025,11 @@ function detectReleases(prev){
   try{
     var cur=relSnap(S.rows,S.map),dk=dayKey(),now=Date.now(),gone=[];
     Object.keys(prev).forEach(function(k){if(!cur[k]&&!REL.some(function(r){return r.id===dk+"|"+k}))gone.push({k:k,v:prev[k]})});
+    var cf=chgFind(prev,cur,gone);gone=cf.rest;
+    if(cf.moves.length){
+      var nc=[];cf.moves.forEach(function(m){var id=dk+"|"+m.old.type+"|"+m.old.sys+"|"+m.old.no+"|"+m.nw.no;if(CHG.some(function(c){return c.id===id}))return;
+        nc.push({id:id,day:dk,type:m.old.type,sys:m.old.sys,oldNo:m.old.no,newNo:m.nw.no,code:m.nw.code,cust:m.nw.cust,prod:m.nw.prod,mat:m.nw.mat,mach:m.nw.mach,by:user,at:now,u:1})});
+      if(nc.length){CHG=nc.concat(CHG);kvSet("chg",CHG);if(online())pushChg(nc);toast("บันทึกประวัติการเปลี่ยนแปลงเบอร์ "+nc.length+" รายการ (ย้ายช่อง ไม่ใช่การปลด)")}}
     if(!gone.length)return;
     var fx=gone.filter(function(g){return g.v.sys==="flexo"}).length;
     if(!confirm("เทียบกับข้อมูลชุดก่อนหน้า พบ "+gone.length+" เบอร์ที่หายไปจากระบบ (Flexo "+fx+" · Offset "+(gone.length-fx)+")\n\nบันทึกเป็นรายการ “ปลดจากวางแผน” วันที่ "+dk+" ให้ Production หรือไม่?\n(ถ้าเลือกไฟล์ผิด หรือข้อมูลไม่ครบ ให้กดยกเลิก)"))return;
@@ -1032,6 +1038,33 @@ function detectReleases(prev){
     toast("บันทึกรายการปลดวันที่ "+dk+" จำนวน "+add.length+" เบอร์");
   }catch(e){}
 }
+/* ---------- ประวัติการเปลี่ยนแปลงเบอร์ (งานย้ายช่อง ไม่ใช่การปลด) ---------- */
+var CHG=[];
+function toChg(r){return{id:r.id,day:r.day,type:r.type,sys:r.sys,old_no:r.oldNo,new_no:r.newNo,code:r.code||"",cust:r.cust||"",prod:r.prod||"",mat:r.mat||"",mach:r.mach||"",by_user:r.by||"",at_ms:r.at}}
+function fromChg(x){return{id:x.id,day:x.day,type:x.type,sys:x.sys,oldNo:x.old_no,newNo:x.new_no,code:x.code||"",cust:x.cust||"",prod:x.prod||"",mat:x.mat||"",mach:x.mach||"",by:x.by_user||"",at:+x.at_ms||0}}
+function pushChg(list){return rq("POST","no_changes?on_conflict=id",list.map(toChg),"resolution=ignore-duplicates,return=minimal").then(function(){list.forEach(function(r){delete r.u});kvSet("chg",CHG)}).catch(function(){})}
+function retryChg(){var l=CHG.filter(function(r){return r.u});if(l.length&&online())pushChg(l)}
+function chgTrip(v){return[v.prod,v.cust,v.mat].map(function(x){return String(x==null?"":x).replace(/\s+/g," ").trim().toLowerCase()}).join("|")}
+function chgFind(prev,cur,gone){
+  var news={};Object.keys(cur).forEach(function(k){if(!prev[k]){var v=cur[k],t=chgTrip(v);if(t.replace(/\|/g,"")){var kk=v.type+"|"+v.sys+"|"+t;(news[kk]=news[kk]||[]).push(v)}}});
+  var moves=[],rest=[];
+  gone.forEach(function(g){var v=g.v,t=chgTrip(v),L=t.replace(/\|/g,"")?news[v.type+"|"+v.sys+"|"+t]:null;
+    if(L&&L.length){var nv=L.shift();moves.push({old:v,nw:nv})}else rest.push(g)});
+  return{moves:moves,rest:rest}}
+function chgUI(){
+  var rows=CHG.filter(function(r){return r.sys===S.sys}).sort(function(a,b){return b.at-a.at}),tsel=S.chgT||"all";
+  ymFill($("cy"),$("cm"),rows.map(function(r){var d=new Date(r.at);return[d.getFullYear(),d.getMonth()+1]}));
+  rows=rows.filter(function(r){var d=new Date(r.at);return ymOK($("cy"),$("cm"),d.getFullYear(),d.getMonth()+1)});
+  var q=$("cq").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  rows=rows.filter(function(r){var t=[r.oldNo,r.newNo,r.cust,r.prod,r.mat,r.code,r.mach,r.by].join(" ").toLowerCase();return q.every(function(w){return t.indexOf(w)>=0})});
+  $("chgTabs").innerHTML=[["all","ทั้งหมด"],["block",tn("block",S.sys)],["plate",tn("plate",S.sys)],["mylar",tn("mylar",S.sys)]].map(function(t){var n=t[0]==="all"?rows.length:rows.filter(function(x){return x.type===t[0]}).length;return'<button data-ct="'+t[0]+'" class="'+(tsel===t[0]?"on ":"")+(n?"has":"")+'">'+esc(t[1])+" <b>"+n+"</b></button>"}).join("");
+  var v=tsel==="all"?rows:rows.filter(function(r){return r.type===tsel});
+  S.chgView=v;$("chgCnt").textContent=v.length.toLocaleString()+" รายการ";
+  $("chgTab").innerHTML=v.length?"<table><thead><tr><th>วันที่เปลี่ยน</th><th>ประเภท</th><th>เบอร์เดิม</th><th>เบอร์ใหม่</th><th>Cust-Code</th><th>ชื่อลูกค้า</th><th>PC</th><th>Material</th><th>Machine</th></tr></thead><tbody>"+v.slice(0,800).map(function(r){return"<tr><td>"+esc(new Date(r.at).toLocaleString("th-TH"))+"</td><td>"+esc(tn(r.type,r.sys))+"</td><td><b>"+esc(relNo({type:r.type,sys:r.sys,no:r.oldNo}))+"</b></td><td><b>"+esc(relNo({type:r.type,sys:r.sys,no:r.newNo}))+"</b></td><td>"+esc(r.code)+"</td><td>"+esc(r.cust)+"</td><td>"+esc(r.prod)+"</td><td>"+esc(r.mat)+"</td><td>"+esc(r.mach)+"</td></tr>"}).join("")+"</tbody></table>":'<div style="padding:22px;color:var(--mute)">ยังไม่มีประวัติการเปลี่ยนแปลงเบอร์</div>'}
+document.addEventListener("click",function(e){var b=e.target.closest("[data-ct]");if(b){S.chgT=b.dataset.ct;chgUI()}});
+["cy","cm"].forEach(function(i){$(i).addEventListener("change",chgUI)});$("cq").addEventListener("input",chgUI);
+$("cxls").onclick=function(){var v=S.chgView||[];if(!v.length){toast("ไม่มีข้อมูลให้ส่งออก");return}
+  xlsxOut("number-changes-"+stamp()+".xlsx","ประวัติเปลี่ยนเบอร์",[["วันที่เปลี่ยน","ประเภท","เบอร์เดิม","เบอร์ใหม่","Cust-Code","ชื่อลูกค้า","PC","Material","Machine"]].concat(v.map(function(r){return[new Date(r.at).toLocaleString("th-TH"),tn(r.type,r.sys),relNo({type:r.type,sys:r.sys,no:r.oldNo}),relNo({type:r.type,sys:r.sys,no:r.newNo}),r.code,r.cust,r.prod,r.mat,r.mach]})),[20,14,12,12,12,34,22,16,14])};
 function retryDone(){
   var uu=REL.filter(function(r){return r.uu&&!r.doneAt});
   if(uu.length&&online()&&can("release"))rq("POST","rpc/unmark_released",{p_ids:uu.map(function(r){return r.id})}).then(function(){uu.forEach(function(r){delete r.uu});kvSet("releases",REL)}).catch(function(){});
@@ -1165,7 +1198,7 @@ function loginFill(){
 function whoUI(){$("who").textContent="ผู้ใช้: "+user+" · "+ROLES[roleKey].label+(fdMode()==="prod"?fdLabel():online()?(netOK?" · ออนไลน์"+fdLabel():" · ออฟไลน์ (ใช้ข้อมูลที่แคชไว้)"):" · เครื่องนี้เท่านั้น (ยังไม่ได้ตั้งค่า Supabase)")}
 function permUI(){
   $("btnUpdate").hidden=!can("upload");$("btnPick").hidden=!can("upload");$("btnSync").hidden=can("upload")||!online();
-  var rb=document.querySelector(".mode[data-m=reg]");if(rb){rb.hidden=!can("book");document.querySelector(".modes").style.gridTemplateColumns="repeat("+(can("book")?5:4)+",1fr)"}
+  var rb=document.querySelector(".mode[data-m=reg]");if(rb){rb.hidden=!can("book");document.querySelector(".modes").style.gridTemplateColumns="repeat("+(can("book")?6:5)+",1fr)"}
   if(!can("flags"))document.querySelectorAll("#dbTab [data-a=close],#dbTab [data-a=open]").forEach(function(b){b.remove()});
   if(!can("cancelAny"))document.querySelectorAll("#dbTab [data-a=cancel],#res [data-x]").forEach(function(b){var id=b.dataset.b||b.dataset.x,bk=B.filter(function(x){return String(x.id)===String(id)})[0];if(bk&&bk.by!==user)b.remove()});
   var r=ROLES[roleKey];$("back").hidden=!!(r&&sysOf().length===1);
@@ -1204,13 +1237,14 @@ function pullAll(){
   if(!online()||pulling)return Promise.resolve();
   pulling=true;
   return rq("POST","rpc/expire_holds",{}).catch(function(){}).then(function(){
-    return Promise.all([rq("GET","holds?select=*&order=id.desc"),rq("GET","slot_flags?select=*"),rq("GET","excel_snapshot?select=id,ver&id=eq.1"),rq("GET","releases?select=*&order=detected_at.desc&limit=5000").catch(function(){return null}),rq("GET","accept_log?select=*&order=accepted_ts.desc&limit=3000").catch(function(){return null}),rq("GET","accept_snap?select=*&limit=5000").catch(function(){return null})])
+    return Promise.all([rq("GET","holds?select=*&order=id.desc"),rq("GET","slot_flags?select=*"),rq("GET","excel_snapshot?select=id,ver&id=eq.1"),rq("GET","releases?select=*&order=detected_at.desc&limit=5000").catch(function(){return null}),rq("GET","accept_log?select=*&order=accepted_ts.desc&limit=3000").catch(function(){return null}),rq("GET","accept_snap?select=*&limit=5000").catch(function(){return null}),rq("GET","no_changes?select=*&order=at_ms.desc&limit=3000").catch(function(){return null})])
   }).then(function(v){
     var wasOff=!netOK;netOK=true;
     PA=B.filter(function(b){return b.accTs&&b.accBy===user});B=v[0].map(fromR);BX=[];kvSet("bookings2",B);
     F={};v[1].forEach(function(f){F[f.key]={note:f.note||"",by:f.by_user||"",at:f.at_text||""}});kvSet("flags",F);
     if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});var pd={},pu={},old={};REL.forEach(function(r){old[r.id]=r;if(r.doneAt&&r.du)pd[r.id]=r;if(r.uu)pu[r.id]=1});REL=srv.concat(loc);REL.forEach(function(r){var o=old[r.id];if(o&&o.doneAt){if(o.ph)r.ph=o.ph;if(o.pu)r.pu=1;if(!r.note&&o.note)r.note=o.note}});REL.forEach(function(r){var q=pd[r.id];if(q&&!r.doneAt){r.doneAt=q.doneAt;r.doneBy=q.doneBy;r.du=1;r.note=q.note||"";r.ph=q.ph;r.pu=q.pu}if(pu[r.id]){r.doneAt=0;r.doneBy="";r.uu=1;r.note="";delete r.ph;delete r.pu;r.hp=0}});kvSet("releases",REL);retryDone();if(loc.length&&can("upload"))pushRel(loc)}
     if(v[4]){var loc0={};ALG.forEach(function(r){if(r.snap)loc0[r.id]=r.snap});var sv={};(v[5]||[]).forEach(function(x){sv[x.id]={code:x.code||"",cust:x.cust||"",prod:x.prod||"",mat:x.mat||"",mach:x.mach||"",at:+x.at||0}});var ss=v[4].map(fromLog),ll=ALG.filter(function(r){return r.u&&!ss.some(function(s){return s.id===r.id})});ALG=ss.concat(ll);var up=[];ALG.forEach(function(r){if(sv[r.id])r.snap=sv[r.id];else if(loc0[r.id]&&!r.snap){r.snap=loc0[r.id];if(v[5])up.push(r)}});kvSet("acclog",ALG);if(ll.length)pushLog(ll);if(up.length)pushSnap(up)}
+    if(v[6]){var cs=v[6].map(fromChg);CHG=cs.concat(CHG.filter(function(r){return r.u&&!cs.some(function(s){return s.id===r.id})}));kvSet("chg",CHG);retryChg()}
     var m=v[2][0];
     if(m&&+m.ver!==S.remoteVer)return rq("GET","excel_snapshot?select=*&id=eq.1").then(function(x){var r=x[0];
       var ps=can("upload")&&S.rows.length?relSnap(S.rows,S.map):null;
@@ -1304,7 +1338,7 @@ function fdRq(method,path,body,prefer){
   var op={id:id,ts:ts,user:user,method:method,path:path,body:body==null?null:body,prefer:prefer||""};
   return fdWrite("outbox",id+".json",JSON.stringify(op)).then(function(){FDR.ops.push(op);kvSet("fops",FDR.ops);fdUI();return null})}
 /* วางแผน: รับงานจาก outbox ไปทำที่ฐานข้อมูล แล้วเขียน mirror ใหม่ */
-var FD_PATHS=["holds?select=*&order=id.desc","slot_flags?select=*","releases?select=*&order=detected_at.desc&limit=5000","accept_log?select=*&order=accepted_ts.desc&limit=3000","accept_snap?select=*&limit=5000","app_config?key=eq.users&select=value"];
+var FD_PATHS=["no_changes?select=*&order=at_ms.desc&limit=3000","holds?select=*&order=id.desc","slot_flags?select=*","releases?select=*&order=detected_at.desc&limit=5000","accept_log?select=*&order=accepted_ts.desc&limit=3000","accept_snap?select=*&limit=5000","app_config?key=eq.users&select=value"];
 async function fdDrain(){
   var names=await fdList("outbox"),done=[];
   for(var i=0;i<names.length;i++){
@@ -1402,10 +1436,10 @@ function mobTables(root){
 ["accTab","histTab","res","relBody"].forEach(function(id){var el=$(id);if(!el)return;
   var run=function(){mobTables(el)};run();
   new MutationObserver(function(){if(window.innerWidth<=700)run()}).observe(el,{childList:true,subtree:true})});
-Promise.all([kvGet("user"),kvGet("bookings2"),kvGet("data"),kvGet("map2"),kvGet("handle"),kvGet("flags"),kvGet("session"),kvGet("accdone"),kvGet("releases"),kvGet("acclog")]).then(function(v){
+Promise.all([kvGet("user"),kvGet("bookings2"),kvGet("data"),kvGet("map2"),kvGet("handle"),kvGet("flags"),kvGet("session"),kvGet("accdone"),kvGet("releases"),kvGet("acclog"),kvGet("chg")]).then(function(v){
   user=v[0]||"";B=v[1]||[];F=v[5]||{};
   if(v[6]){lastSess=v[6]}
-  AD=v[7]||[];REL=v[8]||[];ALG=v[9]||[];
+  AD=v[7]||[];REL=v[8]||[];ALG=v[9]||[];CHG=v[10]||[];
   if(v[2]){S.headers=v[2].h;S.rows=v[2].r;S.name=v[2].n;S.fileTime=v[2].t;S.remoteVer=v[2].v;autoMap();if(v[3]){var am=S.map;S.map=v[3];FD.forEach(function(f){if(S.map[f[0]]===undefined)S.map[f[0]]=am[f[0]]})}}
   if(v[4])handle=v[4];
   mapUI();stats();render();
