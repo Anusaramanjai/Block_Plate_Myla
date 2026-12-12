@@ -204,6 +204,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
   <button class="btn" id="btnUpdate">Update Data</button>
   <button class="btn g" id="btnSync" hidden>ดึงข้อมูลล่าสุด</button>
   <button class="btn g" id="btnPick">เลือกไฟล์ใหม่</button>
+  <button class="btn g" id="fdBtn">📁 เชื่อมโฟลเดอร์กลาง</button>
   <button class="btn g" id="btnOut">ออกจากระบบ</button>
  </div>
  <div class="wrap">
@@ -497,7 +498,7 @@ $("uNo").onclick=function(){$("dlg").close()};
 $("uPw").addEventListener("keydown",function(e){if(e.key==="Enter")$("uOk").click()});
 $("uOk").onclick=function(){var n=$("uName").value;if(!n){toast("กรุณาเลือกผู้ใช้งาน");return}
   if($("uPw").value!==(curRole()==="scheduling"?"1234":"9999")){toast("รหัสผ่านไม่ถูกต้อง");$("uPw").value="";$("uPw").focus();return}
-  roleKey=curRole();user=n;kvSet("user",n);kvSet("session",{role:roleKey,name:n});$("dlg").close();$("land").hidden=true;$("app").hidden=false;$("pick").hidden=false;$("detail").hidden=true;whoUI();
+  roleKey=curRole();user=n;kvSet("user",n);kvSet("session",{role:roleKey,name:n});$("dlg").close();$("land").hidden=true;$("app").hidden=false;$("pick").hidden=false;$("detail").hidden=true;whoUI();setTimeout(function(){if(typeof fdTick==="function")fdTick()},1500);
   var sy=sysOf();if(sy.length===1)open(sy[0]);else render();
   pullAll()};
 $("btnOut").onclick=function(){$("app").hidden=true;$("land").hidden=false;roleKey="";gearUI()};
@@ -1160,7 +1161,7 @@ function loginFill(){
   $("uRole").value=r==="scheduling"?"scheduling":"production";if(r!=="scheduling")$("uDiv").value=r;
   loginUsers(lastSess&&lastSess.name);
 }
-function whoUI(){$("who").textContent="ผู้ใช้: "+user+" · "+ROLES[roleKey].label+(online()?(netOK?" · ออนไลน์":" · ออฟไลน์ (ใช้ข้อมูลที่แคชไว้)"):" · เครื่องนี้เท่านั้น (ยังไม่ได้ตั้งค่า Supabase)")}
+function whoUI(){$("who").textContent="ผู้ใช้: "+user+" · "+ROLES[roleKey].label+(fdMode()==="prod"?fdLabel():online()?(netOK?" · ออนไลน์"+fdLabel():" · ออฟไลน์ (ใช้ข้อมูลที่แคชไว้)"):" · เครื่องนี้เท่านั้น (ยังไม่ได้ตั้งค่า Supabase)")}
 function permUI(){
   $("btnUpdate").hidden=!can("upload");$("btnPick").hidden=!can("upload");$("btnSync").hidden=can("upload")||!online();
   var rb=document.querySelector(".mode[data-m=reg]");if(rb){rb.hidden=!can("book");document.querySelector(".modes").style.gridTemplateColumns="repeat("+(can("book")?5:4)+",1fr)"}
@@ -1177,9 +1178,10 @@ function cancelHold(id){
 }
 
 /* ---------- Supabase (REST) ---------- */
-function online(){return !!(SB.url&&SB.key)}
+function online(){return !!(SB.url&&SB.key)||fdMode()==="prod"}
 function netErr(){netOK=false;if(roleKey)whoUI();toast("เชื่อมต่อฐานข้อมูลออนไลน์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต")}
-function rq(method,path,body,prefer){
+function rq(method,path,body,prefer){if(fdMode()!=="prod")return rqNet(method,path,body,prefer);return fdRq(method,path,body,prefer).then(function(r){if(FDR.err){FDR.err="";fdUI()}return r},function(e){FDR.err=String(e&&e.message||e).slice(0,120);fdUI();throw e})}
+function rqNet(method,path,body,prefer){
   var hd={apikey:SB.key,Authorization:"Bearer "+SB.key,"Content-Type":"application/json"};if(prefer)hd.Prefer=prefer;
   return fetch(SB.url.replace(/\/$/,"")+"/rest/v1/"+path,{method:method,headers:hd,body:body==null?undefined:JSON.stringify(body)}).then(function(r){
     if(!r.ok)return r.text().then(function(t){var e=new Error(t||String(r.status));e.status=r.status;throw e});
@@ -1229,6 +1231,111 @@ setInterval(async function(){
   }catch(e){}finally{autoBusy=false}
 },60000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&roleKey)pullAll()});
+/* ---------- โฟลเดอร์กลาง: ซิงค์ผ่านไดรฟ์แชร์ สำหรับเครื่องผลิตที่ต่อ Supabase ไม่ได้ ----------
+   วางแผน (ต่อเน็ตได้) = เขียนสำเนาข้อมูลล่าสุดลง mirror/ และรับงานจาก outbox/ ไปทำต่อที่ฐานข้อมูล
+   ผลิต (LAN) = อ่านจาก mirror/ และเขียนการกระทำ (กดรับ/ปลด) ลง outbox/ */
+var FDR={h:null,ok:false,ops:[],busy:false,meta:0,snapVer:0,last:0,err:""};
+function fdMode(){return FDR.ok?(roleKey&&can("upload")?"plan":"prod"):""}
+function fdSleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function fdSafe(s){return String(s).replace(/[^A-Za-z0-9._=,-]/g,"_").slice(0,180)}
+async function fdDir(n,c){return FDR.h.getDirectoryHandle(n,{create:!!c})}
+async function fdWrite(dn,fn,text){var d=await fdDir(dn,1),f=await d.getFileHandle(fn,{create:true}),w=await f.createWritable();await w.write(text);await w.close()}
+async function fdRead(dn,fn){var d=await fdDir(dn,0),f=await d.getFileHandle(fn);return await(await f.getFile()).text()}
+async function fdList(dn){var d=await fdDir(dn,1),a=[];for await(var e of d.values()){if(e.kind==="file"&&/\.json$/.test(e.name))a.push(e.name)}return a.sort()}
+async function fdDel(dn,fn){var d=await fdDir(dn,0);await d.removeEntry(fn)}
+async function fdJson(dn,fn){for(var i=0;i<3;i++){try{return JSON.parse(await fdRead(dn,fn))}catch(e){if(e&&e.name==="NotFoundError")return null;await fdSleep(250)}}return null}
+async function fdPerm(req){
+  if(!FDR.h){FDR.ok=false;fdUI();return false}
+  try{var o={mode:"readwrite"},p=await FDR.h.queryPermission(o);if(p!=="granted"&&req)p=await FDR.h.requestPermission(o);FDR.ok=p==="granted"}catch(e){FDR.ok=false}
+  fdUI();return FDR.ok}
+async function fdStart(){
+  try{["mirror","outbox","photos","failed"].forEach(function(n){fdDir(n,1)});FDR.ops=(await kvGet("fops"))||[]}catch(e){}
+  fdUI();pullUsers();pullAll();fdTick()}
+async function fdConnect(){
+  if(FDR.ok){if(confirm("ยกเลิกการเชื่อมโฟลเดอร์กลางบนเครื่องนี้ ?")){FDR.h=null;FDR.ok=false;await kvSet("fdir",null);fdUI();whoUI()}return}
+  if(FDR.h){if(await fdPerm(true)){fdStart();return}}
+  if(!window.showDirectoryPicker){toast("เบราว์เซอร์นี้ไม่รองรับ · ให้ใช้ Chrome หรือ Edge");return}
+  try{var h=await window.showDirectoryPicker({mode:"readwrite"});FDR.h=h;await kvSet("fdir",h);if(await fdPerm(true))fdStart()}catch(e){}}
+function fdLabel(){
+  if(!FDR.ok)return"";var t=FDR.meta?new Date(FDR.meta).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"}):"—";
+  return fdMode()==="prod"?" · โฟลเดอร์กลาง · ข้อมูลล่าสุดจากฝ่ายวางแผน "+t+(FDR.ops.length?" · รอส่ง "+FDR.ops.length:""):" · โฟลเดอร์กลาง ✔"+(FDR.err?" (มีข้อผิดพลาด)":"")}
+function fdUI(){
+  var b=$("fdBtn");if(!b)return;
+  var st=FDR.ok?(FDR.err?"warn":"ok"):"off";
+  b.textContent=st==="ok"?"📁 โฟลเดอร์กลาง · เชื่อมต่อแล้ว":st==="warn"?"📁 โฟลเดอร์กลาง · มีข้อผิดพลาด":(FDR.h?"📁 ขาดการเชื่อมต่อ · แตะเพื่อเชื่อมใหม่":"📁 ยังไม่ได้เชื่อมโฟลเดอร์กลาง");
+  b.className="btn";b.style.cssText="color:#fff;border:0;background:"+(st==="ok"?"#16a34a":st==="warn"?"#d97706":"#dc2626");
+  b.title=st==="ok"?"เชื่อมต่ออยู่ — ไม่ต้องกด (แตะเพื่อยกเลิกการเชื่อม)":st==="warn"?"เชื่อมอยู่แต่ซิงค์มีข้อผิดพลาด: "+FDR.err:"ยังไม่ได้เชื่อม — แตะเพื่ออนุญาต/เลือกโฟลเดอร์ TCSB_Sync";
+  if(roleKey)whoUI()}
+/* ผลิต: อ่านจาก mirror + ซ้อนการกระทำของตัวเองที่ยังรอฝ่ายวางแผนรับเรื่อง */
+function fdOvl(path,data){
+  var base=path.split("?")[0],ops=FDR.ops;if(!ops.length||!Array.isArray(data))return data;
+  data=data.slice();
+  ops.forEach(function(o){var b=o.body,p=o.path,pb=p.split("?")[0];
+    if(base==="holds"){
+      if(p==="rpc/accept_hold"&&b){data=data.map(function(r){return String(r.id)===String(b.p_id)&&!r.accepted_ts?Object.assign({},r,{accepted_by:b.p_by,accepted_ts:o.ts}):r})}
+      else if(pb==="holds"&&o.method==="DELETE"){var m=/id=eq\.([^&]+)/.exec(p);if(m){var id=decodeURIComponent(m[1]);data=data.filter(function(r){return String(r.id)!==id})}}
+      else if(pb==="holds"&&o.method==="PATCH"&&b){var m2=/id=eq\.([^&]+)/.exec(p);if(m2){var id2=decodeURIComponent(m2[1]);data=data.map(function(r){return String(r.id)===id2?Object.assign({},r,b):r})}}
+    }else if(base==="releases"){
+      if(p==="rpc/mark_released"&&b){data=data.map(function(r){return b.p_ids.indexOf(r.id)>=0&&!r.done_at?Object.assign({},r,{done_by:b.p_by,done_at:o.ts,done_note:b.p_note||"",has_photo:!!b.p_photo}):r})}
+      else if(p==="rpc/unmark_released"&&b){data=data.map(function(r){return b.p_ids.indexOf(r.id)>=0?Object.assign({},r,{done_by:null,done_at:null,done_note:null,has_photo:false}):r})}
+    }else if(base==="accept_log"){
+      if(p==="rpc/log_accept"&&b&&b.p){b.p.forEach(function(x){if(!data.some(function(r){return String(r.id)===String(x.id)}))data.unshift(x)})}
+    }else if(base==="accept_snap"){
+      if(pb==="accept_snap"&&Array.isArray(b)){b.forEach(function(x){if(!data.some(function(r){return String(r.id)===String(x.id)}))data.push(x)})}
+    }else if(base==="slot_flags"){
+      if(pb==="slot_flags"&&o.method==="POST"&&b){data=data.filter(function(r){return r.key!==b.key}).concat([b])}
+      else if(pb==="slot_flags"&&o.method==="DELETE"){var m3=/key=eq\.([^&]+)/.exec(p);if(m3){var k=decodeURIComponent(m3[1]);data=data.filter(function(r){return r.key!==k})}}
+    }});
+  return data}
+async function fdGet(path){
+  try{var names=await fdList("outbox"),set={};names.forEach(function(n){set[n.replace(/\.json$/,"")]=1});FDR.ops=FDR.ops.filter(function(o){return set[o.id]});kvSet("fops",FDR.ops)}catch(e){}
+  var pm=/^release_photos\?.*id=eq\.([^&]+)/.exec(path);
+  if(pm){var pid=decodeURIComponent(pm[1]),d=await fdJson("photos",fdSafe(pid)+".json");if(d)return d;
+    var po=FDR.ops.filter(function(o){return o.path.indexOf("release_photos")===0&&o.body&&String(o.body.id)===pid})[0];return po?[{photo:po.body.photo}]:[]}
+  var data=await fdJson("mirror",fdSafe(path)+".json");
+  if(data===null){var e=new Error("ยังไม่มีข้อมูลในโฟลเดอร์กลาง — ให้ฝ่ายวางแผนเปิดระบบ (เชื่อมโฟลเดอร์กลาง) ก่อน");e.status=404;throw e}
+  try{var mt=await fdJson("mirror","_meta.json");if(mt&&mt.t&&mt.t!==FDR.meta){FDR.meta=mt.t;fdUI()}}catch(e2){}
+  return fdOvl(path,data)}
+function fdRq(method,path,body,prefer){
+  if(method==="GET")return fdGet(path);
+  if(path==="rpc/expire_holds")return Promise.resolve(null);
+  var ts=Date.now(),id=String(ts).padStart(14,"0")+"_"+String(user||"x").replace(/[^A-Za-z0-9]/g,"")+"_"+Math.random().toString(36).slice(2,6);
+  var op={id:id,ts:ts,user:user,method:method,path:path,body:body==null?null:body,prefer:prefer||""};
+  return fdWrite("outbox",id+".json",JSON.stringify(op)).then(function(){FDR.ops.push(op);kvSet("fops",FDR.ops);fdUI();return null})}
+/* วางแผน: รับงานจาก outbox ไปทำที่ฐานข้อมูล แล้วเขียน mirror ใหม่ */
+var FD_PATHS=["holds?select=*&order=id.desc","slot_flags?select=*","releases?select=*&order=detected_at.desc&limit=5000","accept_log?select=*&order=accepted_ts.desc&limit=3000","accept_snap?select=*&limit=5000","app_config?key=eq.users&select=value"];
+async function fdDrain(){
+  var names=await fdList("outbox"),done=[];
+  for(var i=0;i<names.length;i++){
+    var n=names[i],op=await fdJson("outbox",n);if(!op)continue;
+    try{
+      await rqNet(op.method,op.path,op.body,op.prefer);
+      if(op.path.indexOf("release_photos")===0&&op.body&&op.body.id)await fdWrite("photos",fdSafe(op.body.id)+".json",JSON.stringify([{photo:op.body.photo}]));
+      done.push(n)
+    }catch(e){
+      if(e&&e.status&&e.status<500&&e.status!==408&&e.status!==429){try{await fdWrite("failed",n,JSON.stringify({op:op,err:String(e.message).slice(0,300)}))}catch(x){}done.push(n)}
+      else break}}
+  return done}
+async function fdMirror(){
+  try{await rqNet("POST","rpc/expire_holds",{})}catch(e){if(!e.status)throw e}
+  for(var i=0;i<FD_PATHS.length;i++){var p=FD_PATHS[i];
+    try{var d=await rqNet("GET",p);await fdWrite("mirror",fdSafe(p)+".json",JSON.stringify(d))}catch(e){if(!e.status)throw e}}
+  var vp="excel_snapshot?select=id,ver&id=eq.1",v=await rqNet("GET",vp);
+  if(v&&v[0]){
+    if(+v[0].ver!==FDR.snapVer){var fp="excel_snapshot?select=*&id=eq.1",f=await rqNet("GET",fp);await fdWrite("mirror",fdSafe(fp)+".json",JSON.stringify(f));FDR.snapVer=+v[0].ver}
+    await fdWrite("mirror",fdSafe(vp)+".json",JSON.stringify(v))}
+  await fdWrite("mirror","_meta.json",JSON.stringify({t:Date.now(),by:user}))}
+async function fdTick(){
+  if(FDR.busy||fdMode()!=="plan"||!(SB.url&&SB.key))return;
+  FDR.busy=true;var d=[];
+  try{d=await fdDrain();await fdMirror();for(var i=0;i<d.length;i++){try{await fdDel("outbox",d[i])}catch(e){}}FDR.err="";FDR.meta=Date.now()}
+  catch(e){FDR.err=String(e&&e.message||e)}
+  finally{FDR.busy=false;fdUI()}
+  if(d.length)pullAll()}
+setInterval(fdTick,20000);
+$("fdBtn").onclick=fdConnect;
+kvGet("fdir").then(function(h){if(h){FDR.h=h;fdPerm(false).then(function(ok){if(ok)fdStart()})}fdUI()});
+
 /* ---------- boot ---------- */
 
 /* ---- จัดการผู้ใช้งาน (เฉพาะ Scheduling) ---- */
