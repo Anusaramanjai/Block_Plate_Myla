@@ -1025,6 +1025,9 @@ function detectReleases(prev){
   try{
     var cur=relSnap(S.rows,S.map),dk=dayKey(),now=Date.now(),gone=[];
     Object.keys(prev).forEach(function(k){if(!cur[k]&&!REL.some(function(r){return r.id===dk+"|"+k}))gone.push({k:k,v:prev[k]})});
+    var cut=now-14*864e5,cn=0;
+    gone=gone.filter(function(g){var c=CANC.filter(function(x){return x.k===g.k&&x.at>=cut&&!x.used})[0];if(c){c.used=1;cn++;return false}return true});
+    if(cn){kvSet("canc",CANC);toast("ข้าม "+cn+" เบอร์ที่ยกเลิกการจองไว้ (ไม่ใช่การปลด)")}
     var cf=chgFind(prev,cur,gone);gone=cf.rest;
     if(cf.moves.length){
       var nc=[];cf.moves.forEach(function(m){var id=dk+"|"+m.old.type+"|"+m.old.sys+"|"+m.old.no+"|"+m.nw.no;if(CHG.some(function(c){return c.id===id}))return;
@@ -1038,6 +1041,17 @@ function detectReleases(prev){
     toast("บันทึกรายการปลดวันที่ "+dk+" จำนวน "+add.length+" เบอร์");
   }catch(e){}
 }
+/* ---------- เบอร์ที่ยกเลิกการจอง (ก่อนผลิตรับ) — ถ้าเบอร์นี้หายจาก Excel ภายหลัง ไม่ถือว่าเป็นการปลด ---------- */
+var CANC=[];
+function bkKeys(b){var out=[],nos=String(b.no||"");
+  if(b.sys==="offset"&&(b.type==="block"||b.type==="mylar"))capNos(nos,b.type).forEach(function(q){out.push(cp(q.n,q.p))});
+  else parseNosT(nos,b.type).forEach(function(q){out.push(sid(b.type,q.c,q.n))});
+  return out.map(function(n){return b.type+"|"+b.sys+"|"+n})}
+function addCanc(bk){
+  var now=Date.now(),l=bkKeys(bk).map(function(k){return{id:String(bk.id)+"|"+k,k:k,at:now,by:user,u:1}});
+  if(!l.length)return;CANC=l.concat(CANC);kvSet("canc",CANC);if(online())pushCanc(l)}
+function pushCanc(l){return rq("POST","no_cancels?on_conflict=id",l.map(function(r){return{id:r.id,k:r.k,at_ms:r.at,by_user:r.by}}),"resolution=ignore-duplicates,return=minimal").then(function(){l.forEach(function(r){delete r.u});kvSet("canc",CANC)}).catch(function(){})}
+function retryCanc(){var l=CANC.filter(function(r){return r.u});if(l.length&&online())pushCanc(l)}
 /* ---------- ประวัติการเปลี่ยนแปลงเบอร์ (งานย้ายช่อง ไม่ใช่การปลด) ---------- */
 var CHG=[];
 function toChg(r){return{id:r.id,day:r.day,type:r.type,sys:r.sys,old_no:r.oldNo,new_no:r.newNo,code:r.code||"",cust:r.cust||"",prod:r.prod||"",mat:r.mat||"",mach:r.mach||"",by_user:r.by||"",at_ms:r.at}}
@@ -1072,14 +1086,21 @@ function retryDone(){
   du.forEach(function(r){sendDone([r])})
   REL.filter(function(r){return r.pu&&r.doneAt&&!r.du}).forEach(function(r){pushPh(r)})
 }
-function sendDone(L){var r=L[0];return rq("POST","rpc/mark_released",{p_ids:[r.id],p_by:r.doneBy||user,p_note:r.note||"",p_photo:!!r.ph}).then(function(){delete r.du;kvSet("releases",REL);return pushPh(r)})}
-function pushPh(r){if(!r.ph)return Promise.resolve();return rq("POST","release_photos?on_conflict=id",{id:r.id,photo:r.ph},"resolution=merge-duplicates,return=minimal").then(function(){delete r.pu;kvSet("releases",REL)}).catch(function(){r.pu=1;kvSet("releases",REL)})}
+function sendDone(L){var r=L[0];return rq("POST","rpc/mark_released",{p_ids:[r.id],p_by:r.doneBy||user,p_note:r.note||"",p_photo:!!(r.ph||r.hp)}).then(function(){delete r.du;kvSet("releases",REL);return pushPh(r)})}
+/* รูปแนบการปลด เก็บเป็นไฟล์ .jpg ในโฟลเดอร์กลาง (photos/) ไม่เก็บใน Supabase */
+function phName(id){return fdSafe(id)+".jpg"}
+function phBlob(d){var m=/^data:([^;]+);base64,(.*)$/.exec(d),bin=atob(m[2]),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:m[1]})}
+async function phWrite(id,d){var dir=await fdDir("photos",1),f=await dir.getFileHandle(phName(id),{create:true}),w=await f.createWritable();await w.write(phBlob(d));await w.close()}
+async function phRead(id){var dir=await fdDir("photos",0),f=await dir.getFileHandle(phName(id)),file=await f.getFile();return await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=rej;fr.readAsDataURL(file)})}
+async function phDel(id){try{var dir=await fdDir("photos",0);await dir.removeEntry(phName(id))}catch(e){}}
+function pushPh(r){if(!r.ph)return Promise.resolve();if(!FDR.ok){r.pu=1;kvSet("releases",REL);return Promise.resolve()}
+  return phWrite(r.id,r.ph).then(function(){delete r.pu;delete r.ph;kvSet("releases",REL)}).catch(function(){r.pu=1;kvSet("releases",REL)})}
 function unmarkReleased(ids){
   if(!can("release")){toast("ไม่มีสิทธิ์");return}
   var hit=REL.filter(function(r){return ids.indexOf(r.id)>=0&&r.doneAt});if(!hit.length)return;
   if(!confirm("ยกเลิกการปลด "+hit.map(relNo).join(", ")+" ?\nรายการจะกลับไปอยู่ฝั่ง “รอปลด” วันที่เดิม"))return;
   var old=hit.map(function(r){return[r.doneBy,r.doneAt,r.note,r.ph,r.hp]});
-  hit.forEach(function(r){r.doneBy="";r.doneAt=0;r.uu=1;r.note="";r.hp=0;delete r.ph;delete r.pu;delete r.du});kvSet("releases",REL);render();toast("ยกเลิกปลด "+hit.length+" เบอร์ · กลับไปรอปลดแล้ว");
+  hit.forEach(function(r){r.doneBy="";r.doneAt=0;r.uu=1;r.note="";r.hp=0;delete r.ph;delete r.pu;delete r.du;if(FDR.ok)phDel(r.id)});kvSet("releases",REL);render();toast("ยกเลิกปลด "+hit.length+" เบอร์ · กลับไปรอปลดแล้ว");
   if(online())rq("POST","rpc/unmark_released",{p_ids:hit.map(function(r){return r.id})}).then(function(){hit.forEach(function(r){delete r.uu});kvSet("releases",REL)}).catch(function(e){
     if(/PGRST202|PGRST203|unmark_released|404|42883/.test(String(e.status)+" "+e.message)){hit.forEach(function(r,i){r.doneBy=old[i][0];r.doneAt=old[i][1];r.note=old[i][2];r.ph=old[i][3];r.hp=old[i][4];delete r.uu});kvSet("releases",REL);render();toast("ฐานข้อมูลยังไม่รองรับ “ยกเลิกปลด” · ให้ผู้ดูแลรัน release_migration.sql ใน Supabase ก่อน")}
     else toast("บันทึกในเครื่องแล้ว แต่ส่งขึ้นฐานข้อมูลไม่สำเร็จ · ระบบจะส่งซ้ำอัตโนมัติ")})
@@ -1105,8 +1126,9 @@ function relView1(id){
   var r=REL.filter(function(x){return x.id===id})[0];if(!r)return;
   var o=relOv('<h3 style="margin:0 0 4px">รายละเอียดการปลด</h3><div style="color:#64748b;font-size:14px;margin-bottom:10px">'+esc(tn(r.type,r.sys))+' '+esc(relNo(r))+' · ปลดโดย '+esc(r.doneBy)+' · '+esc(new Date(r.doneAt).toLocaleString("th-TH"))+'</div><div id="rvPh" style="text-align:center;min-height:60px;color:#64748b">กำลังโหลดรูป…</div><div style="font-weight:600;font-size:14px;margin-top:12px">หมายเหตุ</div><div style="white-space:pre-wrap;background:#f1f5f9;border-radius:10px;padding:10px;margin:6px 0 14px">'+(r.note?esc(r.note):'<span style="color:#94a3b8">— ไม่มี —</span>')+'</div><div style="text-align:right"><button class="btn l" id="rvX">ปิด</button></div>');
   o.querySelector("#rvX").onclick=function(){o.remove()};
-  var show=function(d){var b=o.querySelector("#rvPh");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="max-width:100%;border-radius:10px">':"ไม่พบรูปภาพ"};
-  if(r.ph)show(r.ph);else if(online())rq("GET","release_photos?select=photo&id=eq."+encodeURIComponent(id)).then(function(a){var d=a&&a[0]&&a[0].photo;if(d){r.ph=d;kvSet("releases",REL)}show(d)}).catch(function(){show(null)});else show(null)
+  var show=function(d,msg){var b=o.querySelector("#rvPh");if(!b)return;b.innerHTML=d?'<img src="'+d+'" style="max-width:100%;border-radius:10px">':(msg||"ไม่พบรูปภาพ")};
+  var legacy=function(){if(online()&&r.hp)rq("GET","release_photos?select=photo&id=eq."+encodeURIComponent(id)).then(function(a){var d=a&&a[0]&&a[0].photo;show(d,FDR.ok?"":"ไม่พบรูป — เชื่อมโฟลเดอร์กลาง (ปุ่ม 📁) เพื่อดูรูป")}).catch(function(){show(null)});else show(null,FDR.ok?"":"ไม่พบรูป — เชื่อมโฟลเดอร์กลาง (ปุ่ม 📁) เพื่อดูรูป")};
+  if(r.ph)show(r.ph);else if(FDR.ok)phRead(id).then(function(d){show(d)},legacy);else legacy()
 }
 function relNo(r){return r.type==="block"&&r.sys!=="offset"?String(r.no).replace(/^(\d)-/,"0$1-"):r.no}
 function relRoom(r){try{if(r.sys==="offset"&&(r.type==="block"||r.type==="mylar")){var q=capNos(r.no,r.type)[0];return q?roomOf(r.type,q.n):""}var p=parseBn(r.no);return p?roomOf(r.type,p.c):""}catch(e){return""}}
@@ -1207,7 +1229,9 @@ function cancelHold(id){
   var bk=B.filter(function(x){return String(x.id)===String(id)})[0];if(!bk)return;
   if(!can("cancelAny")&&bk.by!==user){toast("ยกเลิกได้เฉพาะรายการที่จองเอง");return}
   if(!confirm("ยกเลิกการจองนี้?"))return;
-  B=B.filter(function(x){return String(x.id)!==String(id)});kvSet("bookings2",B);render();
+  B=B.filter(function(x){return String(x.id)!==String(id)});kvSet("bookings2",B);
+  if(!bk.accTs)addCanc(bk);
+  render();
   if(online())delHold(id).catch(netErr);
 }
 
@@ -1237,7 +1261,7 @@ function pullAll(){
   if(!online()||pulling)return Promise.resolve();
   pulling=true;
   return rq("POST","rpc/expire_holds",{}).catch(function(){}).then(function(){
-    return Promise.all([rq("GET","holds?select=*&order=id.desc"),rq("GET","slot_flags?select=*"),rq("GET","excel_snapshot?select=id,ver&id=eq.1"),rq("GET","releases?select=*&order=detected_at.desc&limit=5000").catch(function(){return null}),rq("GET","accept_log?select=*&order=accepted_ts.desc&limit=3000").catch(function(){return null}),rq("GET","accept_snap?select=*&limit=5000").catch(function(){return null}),rq("GET","no_changes?select=*&order=at_ms.desc&limit=3000").catch(function(){return null})])
+    return Promise.all([rq("GET","holds?select=*&order=id.desc"),rq("GET","slot_flags?select=*"),rq("GET","excel_snapshot?select=id,ver&id=eq.1"),rq("GET","releases?select=*&order=detected_at.desc&limit=5000").catch(function(){return null}),rq("GET","accept_log?select=*&order=accepted_ts.desc&limit=3000").catch(function(){return null}),rq("GET","accept_snap?select=*&limit=5000").catch(function(){return null}),rq("GET","no_changes?select=*&order=at_ms.desc&limit=3000").catch(function(){return null}),rq("GET","no_cancels?select=*&order=at_ms.desc&limit=2000").catch(function(){return null})])
   }).then(function(v){
     var wasOff=!netOK;netOK=true;
     PA=B.filter(function(b){return b.accTs&&b.accBy===user});B=v[0].map(fromR);BX=[];kvSet("bookings2",B);
@@ -1245,6 +1269,7 @@ function pullAll(){
     if(v[3]){var srv=v[3].map(fromRel),loc=REL.filter(function(r){return r.u&&!srv.some(function(s){return s.id===r.id})});var pd={},pu={},old={};REL.forEach(function(r){old[r.id]=r;if(r.doneAt&&r.du)pd[r.id]=r;if(r.uu)pu[r.id]=1});REL=srv.concat(loc);REL.forEach(function(r){var o=old[r.id];if(o&&o.doneAt){if(o.ph)r.ph=o.ph;if(o.pu)r.pu=1;if(!r.note&&o.note)r.note=o.note}});REL.forEach(function(r){var q=pd[r.id];if(q&&!r.doneAt){r.doneAt=q.doneAt;r.doneBy=q.doneBy;r.du=1;r.note=q.note||"";r.ph=q.ph;r.pu=q.pu}if(pu[r.id]){r.doneAt=0;r.doneBy="";r.uu=1;r.note="";delete r.ph;delete r.pu;r.hp=0}});kvSet("releases",REL);retryDone();if(loc.length&&can("upload"))pushRel(loc)}
     if(v[4]){var loc0={};ALG.forEach(function(r){if(r.snap)loc0[r.id]=r.snap});var sv={};(v[5]||[]).forEach(function(x){sv[x.id]={code:x.code||"",cust:x.cust||"",prod:x.prod||"",mat:x.mat||"",mach:x.mach||"",at:+x.at||0}});var ss=v[4].map(fromLog),ll=ALG.filter(function(r){return r.u&&!ss.some(function(s){return s.id===r.id})});ALG=ss.concat(ll);var up=[];ALG.forEach(function(r){if(sv[r.id])r.snap=sv[r.id];else if(loc0[r.id]&&!r.snap){r.snap=loc0[r.id];if(v[5])up.push(r)}});kvSet("acclog",ALG);if(ll.length)pushLog(ll);if(up.length)pushSnap(up)}
     if(v[6]){var cs=v[6].map(fromChg);CHG=cs.concat(CHG.filter(function(r){return r.u&&!cs.some(function(s){return s.id===r.id})}));kvSet("chg",CHG);retryChg()}
+    if(v[7]){var uc={};CANC.forEach(function(r){if(r.used)uc[r.id]=1});var sc=v[7].map(function(x){return{id:x.id,k:x.k,at:+x.at_ms||0,by:x.by_user||"",used:uc[x.id]?1:0}});CANC=sc.concat(CANC.filter(function(r){return r.u&&!sc.some(function(s){return s.id===r.id})}));kvSet("canc",CANC);retryCanc()}
     var m=v[2][0];
     if(m&&+m.ver!==S.remoteVer)return rq("GET","excel_snapshot?select=*&id=eq.1").then(function(x){var r=x[0];
       var ps=can("upload")&&S.rows.length?relSnap(S.rows,S.map):null;
@@ -1270,7 +1295,12 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden&&rol
    วางแผน (ต่อเน็ตได้) = เขียนสำเนาข้อมูลล่าสุดลง mirror/ และรับงานจาก outbox/ ไปทำต่อที่ฐานข้อมูล
    ผลิต (LAN) = อ่านจาก mirror/ และเขียนการกระทำ (กดรับ/ปลด) ลง outbox/ */
 var FDR={h:null,ok:false,ops:[],busy:false,meta:0,snapVer:0,last:0,err:""};
-function fdMode(){return FDR.ok?(roleKey&&can("upload")?"plan":"prod"):""}
+function fdMode(){if(!FDR.ok)return"";if(roleKey&&can("upload"))return"plan";return(SB.url&&SB.key&&FDR.net!==false)?"direct":"prod"}
+/* ผู้ใช้ที่ต่อเน็ตได้ (เช่น Khathawut) ใช้ Supabase ตรง และใช้โฟลเดอร์เฉพาะรูป · เครื่อง LAN ใช้โฟลเดอร์ซิงค์ */
+function fdNet(){
+  if(!(SB.url&&SB.key)){FDR.net=false;return Promise.resolve()}
+  return fetch(SB.url.replace(/\/$/,"")+"/rest/v1/",{method:"HEAD",headers:{apikey:SB.key},signal:AbortSignal.timeout(5000)}).then(function(){FDR.net=true},function(){FDR.net=false}).then(function(){fdUI()})}
+setInterval(function(){if(FDR.ok)fdNet()},60000);
 function fdSleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function fdSafe(s){return String(s).replace(/[^A-Za-z0-9._=,-]/g,"_").slice(0,180)}
 async function fdDir(n,c){return FDR.h.getDirectoryHandle(n,{create:!!c})}
@@ -1283,7 +1313,7 @@ async function fdPerm(req){
   if(!FDR.h){FDR.ok=false;fdUI();return false}
   try{var o={mode:"readwrite"},p=await FDR.h.queryPermission(o);if(p!=="granted"&&req)p=await FDR.h.requestPermission(o);FDR.ok=p==="granted"}catch(e){FDR.ok=false}
   fdUI();return FDR.ok}
-async function fdStart(){
+async function fdStart(){await fdNet();try{retryDone()}catch(e){}
   try{["mirror","outbox","photos","failed"].forEach(function(n){fdDir(n,1)});FDR.ops=(await kvGet("fops"))||[]}catch(e){}
   fdUI();pullUsers();pullAll();fdTick()}
 async function fdConnect(){
@@ -1436,10 +1466,10 @@ function mobTables(root){
 ["accTab","histTab","res","relBody"].forEach(function(id){var el=$(id);if(!el)return;
   var run=function(){mobTables(el)};run();
   new MutationObserver(function(){if(window.innerWidth<=700)run()}).observe(el,{childList:true,subtree:true})});
-Promise.all([kvGet("user"),kvGet("bookings2"),kvGet("data"),kvGet("map2"),kvGet("handle"),kvGet("flags"),kvGet("session"),kvGet("accdone"),kvGet("releases"),kvGet("acclog"),kvGet("chg")]).then(function(v){
+Promise.all([kvGet("user"),kvGet("bookings2"),kvGet("data"),kvGet("map2"),kvGet("handle"),kvGet("flags"),kvGet("session"),kvGet("accdone"),kvGet("releases"),kvGet("acclog"),kvGet("chg"),kvGet("canc")]).then(function(v){
   user=v[0]||"";B=v[1]||[];F=v[5]||{};
   if(v[6]){lastSess=v[6]}
-  AD=v[7]||[];REL=v[8]||[];ALG=v[9]||[];CHG=v[10]||[];
+  AD=v[7]||[];REL=v[8]||[];ALG=v[9]||[];CHG=v[10]||[];CANC=v[11]||[];
   if(v[2]){S.headers=v[2].h;S.rows=v[2].r;S.name=v[2].n;S.fileTime=v[2].t;S.remoteVer=v[2].v;autoMap();if(v[3]){var am=S.map;S.map=v[3];FD.forEach(function(f){if(S.map[f[0]]===undefined)S.map[f[0]]=am[f[0]]})}}
   if(v[4])handle=v[4];
   mapUI();stats();render();
