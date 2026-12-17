@@ -274,7 +274,7 @@ dialog{border:0;border-radius:20px;padding:0;width:min(400px,92vw);background:va
      <div class="stats" id="dbTot" style="margin-top:14px"></div>
      <div class="tw" id="dbSum" style="margin-top:10px;max-height:300px"></div>
      <div class="tw" id="dbTab" style="margin-top:14px"></div>
-     <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn l" id="dbCsv">ส่งออก Excel ทุกเบอร์</button><span style="color:var(--mute);font-size:13px">สถานะ “ใช้งานจริง” มาจากไฟล์ Excel · “จองรอเข้าระบบ” จะหายเองเมื่อเบอร์นั้นอยู่ใน Excel หลัง Update Data หรือเมื่อค้างเกิน 1 วัน (คืนเป็นช่องว่าง)</span></div>
+     <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn l" id="dbCsv">ส่งออก Excel ทุกเบอร์</button><span style="color:var(--mute);font-size:13px">สถานะ “ใช้งานจริง” มาจากไฟล์ Excel · “จองรอเข้าระบบ” จะหายเองเมื่อเบอร์นั้นอยู่ใน Excel หลัง Update Data หรือเมื่อค้างเกิน 3 วัน (คืนเป็นช่องว่าง)</span></div>
     </div>
    </div>
    <div class="win" id="histBox" hidden><div class="tb"><span class="dots"><i></i><i></i><i></i></span>ประวัติการรับ <span class="sp"></span><span id="histCnt" style="font-weight:400;font-size:12.5px"></span></div><div class="pad"><div class="ymbar"><select id="hy" aria-label="ปี"></select><select id="hm" aria-label="เดือน"></select><input id="hq" type="search" placeholder="ค้นหา เบอร์ / ผู้รับ / ผู้จอง / ลูกค้า / PC …" autocomplete="off"></div></div><div class="tw" id="histTab" style="max-height:560px"></div></div>
@@ -804,7 +804,7 @@ document.querySelectorAll(".rbar .btn").forEach(function(b){b.onclick=function()
 
 
 /* ---------- number database page ---------- */
-var HOLD_MS=24*3600*1000,HOLD_OFF=3*24*3600*1000;
+var HOLD_MS=3*24*3600*1000,HOLD_OFF=3*24*3600*1000;
 function holdMs(b){return b&&b.sys==="offset"?HOLD_OFF:HOLD_MS}
 var BX=[];
 var exCol=true;
